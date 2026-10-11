@@ -1,0 +1,28 @@
+"""``aeg``: tracing, evals, release gates and the fix loop for LLM agents."""
+
+from __future__ import annotations
+
+import typer
+
+from agent_eval_gates.fixloop.cli import app as fix_app
+from agent_eval_gates.gate.cli import app as gate_app
+from agent_eval_gates.tracing.cli import app as traces_app
+
+app = typer.Typer(
+    no_args_is_help=True,
+    help="Trace agents, score releases, and turn failing traces into tests.",
+)
+app.add_typer(traces_app, name="traces", help="List, show and serve stored traces.")
+app.add_typer(
+    gate_app, name="gate", help="Compare a run with a baseline; exit 1 on regression."
+)
+app.add_typer(fix_app, name="fix", help="Turn a failing trace into a regression case.")
+
+
+@app.callback()
+def _main() -> None:
+    """Load ``.env`` settings lazily; nothing to do here yet."""
+
+
+if __name__ == "__main__":  # pragma: no cover
+    app()
