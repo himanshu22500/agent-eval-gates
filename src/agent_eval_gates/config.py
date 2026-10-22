@@ -30,7 +30,7 @@ class Settings(BaseSettings):
 
     # Hard cap on LLM calls per process, so a big dataset can't quietly spend
     # the plan. 0 disables the cap.
-    llm_call_budget: int = 100
+    llm_call_budget: int = 1000
 
     # Tracing. The local store is a SQLite file; JSONL and OTLP are optional.
     trace_store: Path = Path(".aeg/traces.db")
@@ -39,6 +39,22 @@ class Settings(BaseSettings):
     # Record prompts, tool arguments and outputs on spans. Needed by the fix
     # loop; turn off (or redact upstream) where content is sensitive.
     capture_content: bool = True
+    # Built-in redactors applied to captured content before it leaves the
+    # process (comma-separated): email, phone, card, secret, ip.
+    redact: str = ""
+    # Head sampling for traces started outside an eval run (0.0-1.0). Eval
+    # runs are always traced; child spans follow their parent's decision.
+    sample_ratio: float = 1.0
+    # Export pipeline: bounded queue (spans beyond it are dropped and
+    # counted, never blocking the app), batch size, and flush interval.
+    export_queue_size: int = 50_000
+    export_batch_size: int = 2_048
+    export_delay_ms: int = 250
+    export_max_retries: int = 5
+
+    # Trace viewer (`aeg traces serve`): an API key required on every route
+    # except /healthz. Binding a non-loopback host requires one.
+    viewer_api_key: str = ""
 
     # Evals.
     cache_path: Path = Path(".aeg/cache.db")
