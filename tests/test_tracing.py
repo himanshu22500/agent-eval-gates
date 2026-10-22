@@ -214,3 +214,30 @@ def test_collector_keeps_only_watched_traces():
     names = sorted(s.name for s in c.pop(trace_id))
     assert names == ["execute_tool lookup_order", "invoke_agent watched"]
     assert c.pop(trace_id) == []
+
+
+def test_server_only_mcp_trace_counts_the_server_tool_span():
+    spans = [
+        _span(
+            "d",
+            None,
+            "execute_tool",
+            "tools/call track",
+            3,
+            **{C.TOOL_NAME: "track", C.MCP_METHOD: "tools/call"},
+        ),
+        _span(
+            "e",
+            "d",
+            "execute_tool",
+            "execute_tool track",
+            4,
+            **{
+                C.TOOL_NAME: "track",
+                C.AEG_TOOL_TRANSPORT: "local",
+                C.TOOL_CALL_ARGUMENTS: '{"id": 1}',
+            },
+        ),
+    ]
+    (call,) = tool_calls(spans)
+    assert call.span_id == "e" and call.arguments == {"id": 1}

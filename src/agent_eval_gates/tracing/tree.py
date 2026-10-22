@@ -66,19 +66,33 @@ def _ancestors(span: SpanRecord, by_id: dict[str, SpanRecord]):
         parent = by_id.get(parent.parent_span_id or "")
 
 
+def _is_tool_span(span: SpanRecord) -> bool:
+    """An ``execute_tool`` span that records a tool call.
+
+    The mcp SDK's own SERVER span also says ``execute_tool`` but carries no
+    arguments or result; it is protocol plumbing (it has ``mcp.method.name``
+    and none of our attributes), so it never counts and never hides the
+    server-side tool span nested in it."""
+    if span.operation != C.OP_EXECUTE_TOOL:
+        return False
+    attributes = span.attributes
+    return not (C.MCP_METHOD in attributes and C.AEG_TOOL_TRANSPORT not in attributes)
+
+
 def tool_calls(spans: list[SpanRecord]) -> list[ToolCall]:
     """The agent's tool calls, in start order.
 
     A tool call is an ``execute_tool`` span with no ``execute_tool`` ancestor:
     an MCP call shows up as one client span with the SDK's and the server's
-    spans nested inside it, and must count once.
+    spans nested inside it, and must count once. When only the server side is
+    instrumented, the server's own tool span is the call.
     """
     by_id = {s.span_id: s for s in spans}
     calls = []
     for span in sorted(spans, key=lambda s: (s.start_ns, s.span_id)):
-        if span.operation != C.OP_EXECUTE_TOOL:
+        if not _is_tool_span(span):
             continue
-        if any(a.operation == C.OP_EXECUTE_TOOL for a in _ancestors(span, by_id)):
+        if any(_is_tool_span(a) for a in _ancestors(span, by_id)):
             continue
         calls.append(
             ToolCall(
