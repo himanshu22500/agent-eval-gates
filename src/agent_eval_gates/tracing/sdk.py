@@ -1,8 +1,11 @@
 """Decorators and context managers that emit the tracing contract's spans.
 
-Instrumentation only uses the OpenTelemetry *API*, so it costs next to nothing
-until an application configures the SDK (``setup_tracing``). Then spans go to
-any mix of exporters: the local SQLite store, JSONL, OTLP, the console.
+Instrumentation only uses the OpenTelemetry *API*. Until an application
+configures the SDK (``setup_tracing``) the spans are non-recording and the
+helpers skip all content encoding, so an instrumented library costs little in
+an app that doesn't trace. Once configured, spans go to any mix of exporters
+(the local SQLite store, JSONL, OTLP, the console) through a batching,
+retrying, fail-open pipeline (``export.py``).
 
     setup_tracing("support-agent", store=".aeg/traces.db")
 
@@ -23,24 +26,27 @@ import functools
 import inspect
 import json
 import threading
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
+from opentelemetry import context as otel_context
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import (
-    BatchSpanProcessor,
     ConsoleSpanExporter,
     SimpleSpanProcessor,
     SpanExporter,
 )
+from opentelemetry.sdk.trace.sampling import Decision, Sampler, SamplingResult
 from opentelemetry.trace import Span, SpanKind, Status, StatusCode
+from opentelemetry.util.types import Attributes
 
 from agent_eval_gates import __version__
 from agent_eval_gates.tracing import conventions as C
+from agent_eval_gates.tracing import redaction
+from agent_eval_gates.tracing.export import ExportStats, ResilientBatchSpanProcessor
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -56,13 +62,25 @@ class _Config:
 
 CONFIG = _Config()
 
+# A ProxyTracer: it binds to the global provider on first use after one is
+# set, so caching it here is safe and saves a lookup per span.
+_TRACER = trace.get_tracer(TRACER_NAME, __version__)
+
 
 def get_tracer() -> trace.Tracer:
-    return trace.get_tracer(TRACER_NAME, __version__)
+    return _TRACER
+
+
+def _cut(text: str) -> str:
+    limit = CONFIG.max_attribute_chars
+    if len(text) > limit:
+        text = text[:limit] + f"…[truncated {len(text) - limit} chars]"
+    return text
 
 
 def to_attribute(value: Any) -> str:
-    """A JSON string for an attribute value, cut to ``max_attribute_chars``."""
+    """A string attribute value: text as is, anything else as JSON; cut to
+    ``max_attribute_chars`` and passed through the active redactors."""
     if isinstance(value, str):
         text = value
     else:
@@ -70,10 +88,8 @@ def to_attribute(value: Any) -> str:
             text = json.dumps(value, default=str, ensure_ascii=False)
         except (TypeError, ValueError):
             text = repr(value)
-    limit = CONFIG.max_attribute_chars
-    if len(text) > limit:
-        text = text[:limit] + f"…[truncated {len(text) - limit} chars]"
-    return text
+    text = _cut(text)
+    return redaction.apply(text) if redaction.active() else text
 
 
 def _json_attribute(value: Any) -> str:
@@ -85,11 +101,20 @@ def _json_attribute(value: Any) -> str:
     limit = CONFIG.max_attribute_chars
     if len(text) > limit:
         text = json.dumps(text[:limit] + f"…[truncated {len(text) - limit} chars]")
-    return text
+    return redaction.apply(text) if redaction.active() else text
+
+
+def _capturing(span: Span) -> bool:
+    return CONFIG.capture_content and span.is_recording()
 
 
 class SpanHandle:
-    """A thin helper over an OTel span with the contract's setters."""
+    """A thin helper over an OTel span with the contract's setters.
+
+    Content setters do nothing (and encode nothing) when content capture is
+    off or the span isn't recording (no SDK, or sampled out)."""
+
+    __slots__ = ("span",)
 
     def __init__(self, span: Span) -> None:
         self.span = span
@@ -99,17 +124,17 @@ class SpanHandle:
 
     def set_output(self, value: Any) -> None:
         """An agent run's output (``aeg.output``)."""
-        if CONFIG.capture_content:
+        if _capturing(self.span):
             self.span.set_attribute(C.AEG_OUTPUT, _json_attribute(value))
 
     def set_result(self, value: Any) -> None:
         """A tool call's result (``gen_ai.tool.call.result``)."""
-        if CONFIG.capture_content:
+        if _capturing(self.span):
             self.span.set_attribute(C.TOOL_CALL_RESULT, _json_attribute(value))
 
     def set_output_messages(self, text: str) -> None:
         """An LLM call's reply, as ``gen_ai.output.messages``."""
-        if CONFIG.capture_content:
+        if _capturing(self.span):
             messages = [
                 {
                     "role": "assistant",
@@ -121,6 +146,8 @@ class SpanHandle:
 
     def set_documents(self, documents: Any) -> None:
         """Retrieved documents: ids and scores (``gen_ai.retrieval.documents``)."""
+        if not self.span.is_recording():
+            return
         documents = list(documents or [])
         self.span.set_attribute(C.AEG_RETRIEVAL_COUNT, len(documents))
         if CONFIG.capture_content:
@@ -146,30 +173,50 @@ class SpanHandle:
         self.span.set_status(Status(StatusCode.ERROR, message[:500]))
 
 
-@contextmanager
-def _span(
-    name: str, *, kind: SpanKind, attributes: dict[str, Any]
-) -> Iterator[SpanHandle]:
-    tracer = get_tracer()
-    # The exception is recorded here (once, with error.type) rather than by
-    # start_as_current_span, so the status message stays short.
-    with tracer.start_as_current_span(
-        name,
-        kind=kind,
-        attributes={k: v for k, v in attributes.items() if v is not None},
-        record_exception=False,
-        set_status_on_exception=False,
-    ) as span:
-        handle = SpanHandle(span)
+ContentFn = Callable[[], dict[str, Any]]
+
+
+class _SpanScope:
+    """Start a span, make it current, and end it: a class rather than a
+    generator context manager, because this is the per-span hot path."""
+
+    __slots__ = ("_attributes", "_content", "_handle", "_kind", "_name", "_token")
+
+    def __init__(
+        self,
+        name: str,
+        kind: SpanKind,
+        attributes: dict[str, Any],
+        content: ContentFn | None = None,
+    ) -> None:
+        self._name = name
+        self._kind = kind
+        self._attributes = attributes
+        self._content = content
+
+    def __enter__(self) -> SpanHandle:
+        span = _TRACER.start_span(
+            self._name,
+            kind=self._kind,
+            attributes={k: v for k, v in self._attributes.items() if v is not None},
+        )
+        if self._content is not None and _capturing(span):
+            for key, value in self._content().items():
+                if value is not None:
+                    span.set_attribute(key, value)
+        self._token = otel_context.attach(trace.set_span_in_context(span))
+        self._handle = SpanHandle(span)
+        return self._handle
+
+    def __exit__(self, exc_type: Any, exc: BaseException | None, tb: Any) -> None:
         try:
-            yield handle
-        except BaseException as exc:
-            if not isinstance(exc, GeneratorExit):
-                handle.fail(exc)
-            raise
+            if exc is not None and not isinstance(exc, GeneratorExit):
+                self._handle.fail(exc)
+        finally:
+            otel_context.detach(self._token)
+            self._handle.span.end()
 
 
-@contextmanager
 def agent_span(
     name: str,
     *,
@@ -178,7 +225,8 @@ def agent_span(
     version: str | None = None,
     conversation_id: str | None = None,
     attributes: dict[str, Any] | None = None,
-) -> Iterator[SpanHandle]:
+    _input_fn: Callable[[], Any] | None = None,
+) -> _SpanScope:
     """One agent run: ``invoke_agent {name}``."""
     attrs: dict[str, Any] = {
         C.OPERATION: C.OP_INVOKE_AGENT,
@@ -188,15 +236,14 @@ def agent_span(
         C.CONVERSATION_ID: conversation_id,
         **(attributes or {}),
     }
-    if CONFIG.capture_content and input is not None:
-        attrs[C.AEG_INPUT] = _json_attribute(input)
-    with _span(
-        f"{C.OP_INVOKE_AGENT} {name}", kind=SpanKind.INTERNAL, attributes=attrs
-    ) as h:
-        yield h
+
+    def content() -> dict[str, Any]:
+        value = _input_fn() if _input_fn is not None else input
+        return {C.AEG_INPUT: _json_attribute(value) if value is not None else None}
+
+    return _SpanScope(f"{C.OP_INVOKE_AGENT} {name}", SpanKind.INTERNAL, attrs, content)
 
 
-@contextmanager
 def llm_span(
     *,
     model: str,
@@ -205,7 +252,7 @@ def llm_span(
     prompt: str | None = None,
     purpose: str = "",
     attributes: dict[str, Any] | None = None,
-) -> Iterator[SpanHandle]:
+) -> _SpanScope:
     """One model call: ``chat {model}``."""
     attrs: dict[str, Any] = {
         C.OPERATION: C.OP_CHAT,
@@ -214,20 +261,22 @@ def llm_span(
         C.AEG_LLM_PURPOSE: purpose or None,
         **(attributes or {}),
     }
-    if CONFIG.capture_content:
-        if system:
-            attrs[C.SYSTEM_INSTRUCTIONS] = to_attribute(
-                [{"type": "text", "content": system}]
-            )
-        if prompt is not None:
-            attrs[C.INPUT_MESSAGES] = to_attribute(
+
+    def content() -> dict[str, Any]:
+        return {
+            C.SYSTEM_INSTRUCTIONS: to_attribute([{"type": "text", "content": system}])
+            if system
+            else None,
+            C.INPUT_MESSAGES: to_attribute(
                 [{"role": "user", "parts": [{"type": "text", "content": prompt}]}]
             )
-    with _span(f"{C.OP_CHAT} {model}", kind=SpanKind.CLIENT, attributes=attrs) as h:
-        yield h
+            if prompt is not None
+            else None,
+        }
+
+    return _SpanScope(f"{C.OP_CHAT} {model}", SpanKind.CLIENT, attrs, content)
 
 
-@contextmanager
 def tool_span(
     name: str,
     *,
@@ -238,7 +287,8 @@ def tool_span(
     description: str | None = None,
     kind: SpanKind = SpanKind.INTERNAL,
     attributes: dict[str, Any] | None = None,
-) -> Iterator[SpanHandle]:
+    _arguments_fn: Callable[[], Any] | None = None,
+) -> _SpanScope:
     """One tool execution: ``execute_tool {name}``."""
     attrs: dict[str, Any] = {
         C.OPERATION: C.OP_EXECUTE_TOOL,
@@ -249,53 +299,67 @@ def tool_span(
         C.AEG_TOOL_TRANSPORT: transport,
         **(attributes or {}),
     }
-    if CONFIG.capture_content and arguments is not None:
-        attrs[C.TOOL_CALL_ARGUMENTS] = _json_attribute(arguments)
-    with _span(f"{C.OP_EXECUTE_TOOL} {name}", kind=kind, attributes=attrs) as h:
-        yield h
+
+    def content() -> dict[str, Any]:
+        value = _arguments_fn() if _arguments_fn is not None else arguments
+        return {
+            C.TOOL_CALL_ARGUMENTS: _json_attribute(value) if value is not None else None
+        }
+
+    return _SpanScope(f"{C.OP_EXECUTE_TOOL} {name}", kind, attrs, content)
 
 
-@contextmanager
 def retrieval_span(
     source: str, *, query: str | None = None, attributes: dict[str, Any] | None = None
-) -> Iterator[SpanHandle]:
+) -> _SpanScope:
     """One retrieval: ``retrieval {source}``."""
     attrs: dict[str, Any] = {
         C.OPERATION: C.OP_RETRIEVAL,
         C.DATA_SOURCE_ID: source,
         **(attributes or {}),
     }
-    if CONFIG.capture_content and query is not None:
-        attrs[C.RETRIEVAL_QUERY] = query
-    with _span(
-        f"{C.OP_RETRIEVAL} {source}", kind=SpanKind.CLIENT, attributes=attrs
-    ) as h:
-        yield h
+
+    def content() -> dict[str, Any]:
+        return {C.RETRIEVAL_QUERY: to_attribute(query) if query is not None else None}
+
+    return _SpanScope(f"{C.OP_RETRIEVAL} {source}", SpanKind.CLIENT, attrs, content)
 
 
 # --- decorators -------------------------------------------------------------- #
 
 
-def _bound_arguments(fn: Callable[..., Any], args: tuple, kwargs: dict) -> Any:
-    """The call's arguments: the value itself for a one-argument function,
-    else a name → value dict (``self``/``cls`` left out)."""
+def _binder(fn: Callable[..., Any]) -> Callable[[tuple, dict], Any]:
+    """A function turning a call's (args, kwargs) into its recorded arguments:
+    the value itself for a one-argument function, else a name → value dict
+    (``self``/``cls`` left out). The signature is read once, at decoration."""
     try:
-        bound = inspect.signature(fn).bind(*args, **kwargs)
-    except TypeError:
-        return {"args": list(args), "kwargs": kwargs}
-    bound.apply_defaults()
-    values = {k: v for k, v in bound.arguments.items() if k not in ("self", "cls")}
-    if len(values) == 1:
-        return next(iter(values.values()))
-    return values
+        signature = inspect.signature(fn)
+    except (TypeError, ValueError):  # builtins without a signature
+        return lambda args, kwargs: {"args": list(args), "kwargs": kwargs}
+    params = [p for p in signature.parameters if p not in ("self", "cls")]
+
+    def bind(args: tuple, kwargs: dict) -> Any:
+        try:
+            bound = signature.bind(*args, **kwargs)
+        except TypeError:
+            return {"args": list(args), "kwargs": kwargs}
+        bound.apply_defaults()
+        values = {k: v for k, v in bound.arguments.items() if k not in ("self", "cls")}
+        if len(values) == 1 and len(params) == 1:
+            return next(iter(values.values()))
+        return values
+
+    return bind
 
 
-def _decorate(fn: F, open_span: Callable[[Any], Any], on_result: str) -> F:
+def _decorate(
+    fn: F, open_span: Callable[[tuple, dict], _SpanScope], on_result: str
+) -> F:
     if inspect.iscoroutinefunction(fn):
 
         @functools.wraps(fn)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
-            with open_span(_bound_arguments(fn, args, kwargs)) as handle:
+            with open_span(args, kwargs) as handle:
                 result = await fn(*args, **kwargs)
                 getattr(handle, on_result)(result)
                 return result
@@ -304,7 +368,7 @@ def _decorate(fn: F, open_span: Callable[[Any], Any], on_result: str) -> F:
 
     @functools.wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        with open_span(_bound_arguments(fn, args, kwargs)) as handle:
+        with open_span(args, kwargs) as handle:
             result = fn(*args, **kwargs)
             getattr(handle, on_result)(result)
             return result
@@ -317,9 +381,12 @@ def agent(name: str | None = None, **span_kwargs: Any) -> Callable[[F], F]:
 
     def wrap(fn: F) -> F:
         agent_name = name or fn.__name__
+        bind = _binder(fn)
         return _decorate(
             fn,
-            lambda arguments: agent_span(agent_name, input=arguments, **span_kwargs),
+            lambda args, kwargs: agent_span(
+                agent_name, _input_fn=lambda: bind(args, kwargs), **span_kwargs
+            ),
             "set_output",
         )
 
@@ -331,42 +398,43 @@ def tool(name: str | None = None, **span_kwargs: Any) -> Callable[[F], F]:
 
     def wrap(fn: F) -> F:
         tool_name = name or fn.__name__
-        description = (
-            span_kwargs.pop("description", None)
-            or (inspect.getdoc(fn) or "").split("\n")[0]
-            or None
+        description = span_kwargs.pop("description", None) or (
+            (inspect.getdoc(fn) or "").split("\n")[0] or None
         )
+        bind = _binder(fn)
+        params = [
+            p for p in inspect.signature(fn).parameters if p not in ("self", "cls")
+        ]
 
-        def open_span(arguments: Any) -> Any:
-            if not isinstance(arguments, dict):
-                params = [
-                    p
-                    for p in inspect.signature(fn).parameters
-                    if p not in ("self", "cls")
-                ]
-                arguments = {params[0]: arguments} if params else {}
-            return tool_span(
-                tool_name, arguments=arguments, description=description, **span_kwargs
-            )
+        def arguments(args: tuple, kwargs: dict) -> Any:
+            # Tool arguments are always recorded as a name → value object.
+            value = bind(args, kwargs)
+            return {params[0]: value} if len(params) == 1 else value
 
-        return _decorate(fn, open_span, "set_result")
+        return _decorate(
+            fn,
+            lambda args, kwargs: tool_span(
+                tool_name,
+                description=description,
+                _arguments_fn=lambda: arguments(args, kwargs),
+                **span_kwargs,
+            ),
+            "set_result",
+        )
 
     return wrap
 
 
 def retrieval(source: str | None = None) -> Callable[[F], F]:
-    """Trace each call as a retrieval; the first argument is the query and the
-    return value (a list) the documents."""
+    """Trace each call as a retrieval; the first string argument is the query
+    and the return value (an iterable) the documents."""
 
     def wrap(fn: F) -> F:
         source_name = source or fn.__name__
 
-        def open_span(arguments: Any) -> Any:
-            query = arguments if isinstance(arguments, str) else None
-            if isinstance(arguments, dict):
-                query = next(
-                    (v for v in arguments.values() if isinstance(v, str)), None
-                )
+        def open_span(args: tuple, kwargs: dict) -> _SpanScope:
+            values = [*args, *kwargs.values()]
+            query = next((v for v in values if isinstance(v, str)), None)
             return retrieval_span(source_name, query=query)
 
         return _decorate(fn, open_span, "set_documents")
@@ -374,7 +442,65 @@ def retrieval(source: str | None = None) -> Callable[[F], F]:
     return wrap
 
 
-# --- setup -------------------------------------------------------------------- #
+# --- sampling ------------------------------------------------------------------ #
+
+
+class AegSampler(Sampler):
+    """Parent-based head sampling with eval runs always kept.
+
+    A span with a parent follows the parent's decision (so a trace is whole
+    or absent, also across MCP processes). A root span carrying
+    ``aeg.eval.run_id`` is always sampled: an eval run must be fully traced.
+    Other roots are kept with probability ``ratio``, decided from the trace
+    id so every process makes the same call for the same trace.
+    """
+
+    _ID_MASK = (1 << 64) - 1
+
+    def __init__(self, ratio: float = 1.0) -> None:
+        self.ratio = ratio
+
+    @property
+    def ratio(self) -> float:
+        return self._ratio
+
+    @ratio.setter
+    def ratio(self, value: float) -> None:
+        if not 0.0 <= value <= 1.0:
+            raise ValueError("sample ratio must be between 0 and 1")
+        self._ratio = value
+        self._bound = round(value * (self._ID_MASK + 1))
+
+    def should_sample(
+        self,
+        parent_context: otel_context.Context | None,
+        trace_id: int,
+        name: str,
+        kind: SpanKind | None = None,
+        attributes: Attributes = None,
+        links: Any = None,
+        trace_state: Any = None,
+    ) -> SamplingResult:
+        parent = trace.get_current_span(parent_context).get_span_context()
+        if parent.is_valid:
+            sampled = parent.trace_flags.sampled
+        elif attributes and C.AEG_EVAL_RUN_ID in attributes:
+            sampled = True
+        else:
+            sampled = (trace_id & self._ID_MASK) < self._bound
+        decision = Decision.RECORD_AND_SAMPLE if sampled else Decision.DROP
+        return SamplingResult(
+            decision, attributes if sampled else None, parent.trace_state
+        )
+
+    def get_description(self) -> str:
+        return f"AegSampler{{ratio={self._ratio}}}"
+
+
+SAMPLER = AegSampler(1.0)
+
+
+# --- setup ---------------------------------------------------------------------- #
 
 
 class _Router(SpanProcessor):
@@ -431,13 +557,15 @@ def sdk_provider() -> TracerProvider | None:
 def ensure_tracing(service_name: str = "agent") -> TracerProvider:
     """The global SDK provider (created if missing) with the router attached.
 
-    When the application already set its own SDK provider, the router is added
-    to it, and its resource (service name) is kept.
+    A provider created here uses ``SAMPLER``. When the application already set
+    its own SDK provider, the router is added to it, and its resource (service
+    name) and sampler are kept.
     """
     provider = sdk_provider()
     if provider is None:
         provider = TracerProvider(
-            resource=Resource.create({C.SERVICE_NAME: service_name})
+            resource=Resource.create({C.SERVICE_NAME: service_name}),
+            sampler=SAMPLER,
         )
         trace.set_tracer_provider(provider)
         provider = sdk_provider() or provider
@@ -462,16 +590,33 @@ def setup_tracing(
     exporters: list[SpanExporter] | None = None,
     capture_content: bool | None = None,
     batch: bool = True,
+    sample_ratio: float | None = None,
+    redact: str | list[str] | None = None,
+    queue_size: int | None = None,
+    batch_size: int | None = None,
+    delay_ms: int | None = None,
+    max_retries: int | None = None,
 ) -> TracerProvider:
     """Configure the OpenTelemetry SDK with the given exporters.
 
-    Exporters add up across calls; ``reset_tracing`` removes them. ``batch=
-    False`` exports each span as it ends (for short-lived processes, such as
-    an MCP server on stdio, and for tests).
+    Exporters add up across calls; ``reset_tracing`` removes them. With
+    ``batch`` (the default) each exporter sits behind a
+    ``ResilientBatchSpanProcessor``; ``batch=False`` exports each span as it
+    ends (short-lived processes such as an MCP server on stdio, and tests).
+    Unset options come from settings (``AEG_*``, see ``.env.example``).
     """
-    if capture_content is not None:
-        CONFIG.capture_content = capture_content
-    processor_cls = BatchSpanProcessor if batch else SimpleSpanProcessor
+    from agent_eval_gates.config import get_settings
+
+    settings = get_settings()
+    CONFIG.capture_content = (
+        settings.capture_content if capture_content is None else capture_content
+    )
+    SAMPLER.ratio = settings.sample_ratio if sample_ratio is None else sample_ratio
+    names = settings.redact if redact is None else redact
+    if isinstance(names, str):
+        names = names.split(",")
+    redaction.enable(*names)
+
     chosen: list[SpanExporter] = list(exporters or [])
     if store:
         from agent_eval_gates.tracing.store import SQLiteSpanExporter
@@ -491,15 +636,41 @@ def setup_tracing(
         chosen.append(ConsoleSpanExporter())
     provider = ensure_tracing(service_name)
     for exporter in chosen:
-        ROUTER.add(processor_cls(exporter))
+        if batch:
+            ROUTER.add(
+                ResilientBatchSpanProcessor(
+                    exporter,
+                    max_queue_size=queue_size or settings.export_queue_size,
+                    max_batch_size=batch_size or settings.export_batch_size,
+                    schedule_delay_ms=delay_ms or settings.export_delay_ms,
+                    max_retries=settings.export_max_retries
+                    if max_retries is None
+                    else max_retries,
+                )
+            )
+        else:
+            ROUTER.add(SimpleSpanProcessor(exporter))
     return provider
 
 
+def export_stats() -> dict[str, int]:
+    """Totals over every batching exporter: received, exported, dropped, retries."""
+    total = ExportStats()
+    for processor in ROUTER.processors:
+        if isinstance(processor, ResilientBatchSpanProcessor):
+            for key, value in processor.stats.as_dict().items():
+                setattr(total, key, getattr(total, key) + value)
+    return total.as_dict()
+
+
 def reset_tracing() -> None:
-    """Flush and remove every exporter added by ``setup_tracing``."""
+    """Flush and remove every exporter added by ``setup_tracing``; turn
+    redaction off and sampling back to 100%."""
     ROUTER.force_flush()
     ROUTER.clear()
+    redaction.clear()
+    SAMPLER.ratio = 1.0
 
 
-def flush_tracing(timeout_millis: int = 10_000) -> None:
-    ROUTER.force_flush(timeout_millis)
+def flush_tracing(timeout_millis: int = 10_000) -> bool:
+    return ROUTER.force_flush(timeout_millis)
