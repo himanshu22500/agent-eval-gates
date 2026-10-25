@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
@@ -64,32 +65,63 @@ class SpanRecord(BaseModel):
         return value
 
 
-def span_to_record(span: ReadableSpan) -> SpanRecord:
+def span_to_dict(span: ReadableSpan) -> dict[str, Any]:
+    """A finished span as a plain dict with ``SpanRecord``'s fields.
+
+    Built by hand rather than through pydantic validation: this runs once per
+    exported span, off the application's thread but on the export path."""
     context = span.get_span_context()
     parent = span.parent
     status = span.status
-    return SpanRecord(
-        trace_id=format_trace_id(context.trace_id),
-        span_id=format_span_id(context.span_id),
-        parent_span_id=format_span_id(parent.span_id) if parent else None,
-        name=span.name,
-        kind=span.kind.name if span.kind is not None else "INTERNAL",
-        start_ns=span.start_time or 0,
-        end_ns=span.end_time or span.start_time or 0,
-        status=status.status_code.name if status else "UNSET",
-        status_message=status.description if status else None,
-        service=(
-            span.resource.attributes.get(C.SERVICE_NAME) if span.resource else None
-        ),
-        attributes=dict(span.attributes or {}),
-        events=[
+    resource = span.resource
+    return {
+        "trace_id": format_trace_id(context.trace_id),
+        "span_id": format_span_id(context.span_id),
+        "parent_span_id": format_span_id(parent.span_id) if parent else None,
+        "name": span.name,
+        "kind": span.kind.name if span.kind is not None else "INTERNAL",
+        "start_ns": span.start_time or 0,
+        "end_ns": span.end_time or span.start_time or 0,
+        "status": status.status_code.name if status else "UNSET",
+        "status_message": status.description if status else None,
+        "service": resource.attributes.get(C.SERVICE_NAME) if resource else None,
+        "attributes": dict(span.attributes or {}),
+        "events": [
             {
                 "name": event.name,
                 "time_ns": event.timestamp,
                 "attributes": dict(event.attributes or {}),
             }
             for event in span.events
-        ],
+        ]
+        if span.events
+        else [],
+    }
+
+
+def span_to_record(span: ReadableSpan) -> SpanRecord:
+    return SpanRecord.model_construct(**span_to_dict(span))
+
+
+def _row(d: dict[str, Any]) -> tuple[Any, ...]:
+    attributes = d["attributes"]
+    return (
+        d["span_id"],
+        d["trace_id"],
+        d["parent_span_id"],
+        d["name"],
+        d["kind"],
+        d["start_ns"],
+        d["end_ns"],
+        d["status"],
+        d["status_message"],
+        d["service"],
+        attributes.get(C.OPERATION),
+        attributes.get(C.AEG_EVAL_RUN_ID),
+        json.dumps(attributes, default=str, ensure_ascii=False),
+        json.dumps(d["events"], default=str, ensure_ascii=False)
+        if d["events"]
+        else "[]",
     )
 
 
@@ -115,14 +147,44 @@ CREATE INDEX IF NOT EXISTS spans_start ON spans (start_ns);
 """
 
 
+_COLUMNS = 14
+_INSERT_BATCH = (
+    "INSERT OR REPLACE INTO spans SELECT "
+    + ", ".join(f"json_extract(value, '$[{i}]')" for i in range(_COLUMNS))
+    + " FROM json_each(?)"
+)
+
+
 def connect(path: str | Path) -> sqlite3.Connection:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=30, check_same_thread=False)
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
-    conn.executescript(_SCHEMA)
+    _retry_locked(lambda: conn.execute("PRAGMA journal_mode=WAL"))
+    # NORMAL is durable against application crashes in WAL mode (an OS crash
+    # can lose the last transactions): the right trade for trace data.
+    conn.execute("PRAGMA synchronous=NORMAL")
+    _retry_locked(lambda: conn.executescript(_SCHEMA))
     return conn
+
+
+def _retry_locked(fn: Any, *, attempts: int = 8, base_s: float = 0.02) -> Any:
+    """Run ``fn``, retrying on SQLite's "database is locked/busy" errors.
+
+    ``busy_timeout`` covers most contention between writer processes; this
+    covers the cases SQLite reports immediately (e.g. switching to WAL while
+    another connection holds the file)."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except sqlite3.OperationalError as exc:
+            message = str(exc).lower()
+            if ("locked" not in message and "busy" not in message) or (
+                attempt == attempts - 1
+            ):
+                raise
+            time.sleep(base_s * 2**attempt)
+    return None  # pragma: no cover
 
 
 class TraceSummary(BaseModel):
@@ -148,31 +210,29 @@ class TraceStore:
         self._conn.close()
 
     def write(self, records: Iterable[SpanRecord]) -> int:
-        rows = [
-            (
-                r.span_id,
-                r.trace_id,
-                r.parent_span_id,
-                r.name,
-                r.kind,
-                r.start_ns,
-                r.end_ns,
-                r.status,
-                r.status_message,
-                r.service,
-                r.operation,
-                r.attributes.get(C.AEG_EVAL_RUN_ID),
-                json.dumps(r.attributes, default=str),
-                json.dumps(r.events, default=str),
-            )
-            for r in records
-        ]
-        with self._lock, self._conn:
-            self._conn.executemany(
-                "INSERT OR REPLACE INTO spans VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                rows,
-            )
-        return len(rows)
+        return self.write_rows(_row(r.model_dump()) for r in records)
+
+    def write_rows(self, rows: Iterable[tuple[Any, ...]]) -> int:
+        """Insert rows (one transaction), retrying while another writer holds
+        the database."""
+        batch = list(rows)
+
+        if not batch:
+            return 0
+        # One statement for the whole batch: SQLite unpacks a JSON array of
+        # rows itself. `executemany` releases and re-takes the GIL around
+        # every row, and next to a busy application thread each re-take waits
+        # out the interpreter's switch interval (a GIL convoy): an export
+        # thread inserting row by row was measured at near zero spans/s
+        # under load. This costs one GIL hand-off per batch.
+        payload = json.dumps(batch, default=str, ensure_ascii=False)
+
+        def insert() -> None:
+            with self._lock, self._conn:
+                self._conn.execute(_INSERT_BATCH, (payload,))
+
+        _retry_locked(insert)
+        return len(batch)
 
     @staticmethod
     def _record(row: Sequence[Any]) -> SpanRecord:
@@ -285,7 +345,7 @@ class SQLiteSpanExporter(SpanExporter):
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
         try:
-            self.store.write(span_to_record(span) for span in spans)
+            self.store.write_rows(_row(span_to_dict(span)) for span in spans)
         except sqlite3.Error:
             return SpanExportResult.FAILURE
         return SpanExportResult.SUCCESS
@@ -306,7 +366,10 @@ class JSONLSpanExporter(SpanExporter):
         self._lock = threading.Lock()
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
-        lines = [span_to_record(span).model_dump_json() for span in spans]
+        lines = [
+            json.dumps(span_to_dict(span), default=str, ensure_ascii=False)
+            for span in spans
+        ]
         try:
             with self._lock, self.path.open("a", encoding="utf-8") as fh:
                 fh.write("".join(line + "\n" for line in lines))
