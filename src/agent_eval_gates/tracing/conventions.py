@@ -46,6 +46,7 @@ EVALUATION_NAME = "gen_ai.evaluation.name"
 EVALUATION_SCORE_VALUE = "gen_ai.evaluation.score.value"
 EVALUATION_SCORE_LABEL = "gen_ai.evaluation.score.label"
 EVALUATION_EXPLANATION = "gen_ai.evaluation.explanation"
+EVALUATION_RESULT_EVENT = "gen_ai.evaluation.result"  # span event, one per score
 
 # gen_ai.operation.name values.
 OP_INVOKE_AGENT = "invoke_agent"
@@ -73,6 +74,8 @@ AEG_RETRIEVAL_COUNT = "aeg.retrieval.count"
 AEG_EVAL_RUN_ID = "aeg.eval.run_id"
 AEG_EVAL_CASE_ID = "aeg.eval.case_id"
 AEG_EVAL_DATASET = "aeg.eval.dataset"
+AEG_EVAL_PASSED = "aeg.eval.passed"  # bool on the eval case's root span
+AEG_EVAL_CACHED = "aeg.eval.cached"  # the agent run came from the cache
 
 TRANSPORT_LOCAL = "local"
 TRANSPORT_MCP = "mcp"

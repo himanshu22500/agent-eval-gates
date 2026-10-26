@@ -70,10 +70,29 @@ class Case(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+SCHEMA_VERSION = 1
+"""The dataset / report format version this release reads and writes.
+
+Additive changes keep the version; a change that would make an older reader
+misread a file bumps it, and readers refuse versions they don't know."""
+
+
+def _check_schema_version(value: int) -> int:
+    if value != SCHEMA_VERSION:
+        raise ValueError(
+            f"unsupported schema_version {value}: this release of "
+            f"agent-eval-gates reads version {SCHEMA_VERSION}"
+        )
+    return value
+
+
 class Dataset(BaseModel):
+    schema_version: int = SCHEMA_VERSION
     name: str
     description: str = ""
     cases: list[Case] = Field(default_factory=list)
+
+    _version = field_validator("schema_version")(_check_schema_version)
 
     @field_validator("cases")
     @classmethod
@@ -115,6 +134,7 @@ class Dataset(BaseModel):
             )
             return
         data = {
+            "schema_version": self.schema_version,
             "name": self.name,
             "description": self.description,
             "cases": [
@@ -235,6 +255,7 @@ def compute_metrics(cases: list[CaseResult]) -> dict[str, float]:
 class RunReport(BaseModel):
     """One eval run: what ran, against what, and how it scored."""
 
+    schema_version: int = SCHEMA_VERSION
     run_id: str
     dataset: str
     agent: str
@@ -244,6 +265,8 @@ class RunReport(BaseModel):
     concurrency: int = 1
     metrics: dict[str, float] = Field(default_factory=dict)
     cases: list[CaseResult] = Field(default_factory=list)
+
+    _version = field_validator("schema_version")(_check_schema_version)
 
     def case(self, case_id: str) -> CaseResult | None:
         return next((c for c in self.cases if c.case_id == case_id), None)
