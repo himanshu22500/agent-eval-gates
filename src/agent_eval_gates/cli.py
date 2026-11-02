@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from agent_eval_gates.evals.cli import app as eval_app
 from agent_eval_gates.fixloop.cli import app as fix_app
 from agent_eval_gates.gate.cli import app as gate_app
 from agent_eval_gates.tracing.cli import app as traces_app
@@ -13,6 +14,9 @@ app = typer.Typer(
     help="Trace agents, score releases, and turn failing traces into tests.",
 )
 app.add_typer(traces_app, name="traces", help="List, show and serve stored traces.")
+app.add_typer(
+    eval_app, name="eval", help="Run a dataset against an agent; compare two runs."
+)
 app.add_typer(
     gate_app, name="gate", help="Compare a run with a baseline; exit 1 on regression."
 )
