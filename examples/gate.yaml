@@ -1,0 +1,56 @@
+# Release gate config for `aeg gate run --config evals/gate.yaml`.
+#
+# The gate compares an eval run (runs/current.json) with the baseline
+# (evals/baseline.json) and exits 1, failing the CI job and blocking the
+# merge, when any rule below fails or a case breaks.
+#
+# Without --config the gate uses a strict default: pass_rate may not drop at
+# all, and every case that passed must still pass.
+
+# Schema version of this file. Absent means 1; any other major version is
+# rejected, so a config written for a newer agent-eval-gates fails loudly.
+version: 1
+
+# Per-metric rules. Metric names are the ones every run report carries:
+#   pass_rate, error_rate, n_cases, latency_p50_ms, latency_p95_ms,
+#   llm_calls_mean, tool_calls_mean, input_tokens_mean, output_tokens_mean,
+#   and per scorer <scorer>.pass_rate and <scorer>.mean, where the scorer is
+#   exact, contains, regex, json_schema, tool_calls, no_error or judge.
+#
+# Thresholds:
+#   min / max            absolute: this run on its own (checked even with no
+#                        baseline)
+#   max_drop             absolute drop vs the baseline (higher is better)
+#   max_increase         absolute rise vs the baseline (lower is better)
+#   max_increase_pct     relative rise in percent vs the baseline
+#   optional: true       a metric missing from the run is skipped, not failed
+#
+# Relative rules are skipped, with the reason shown in the report, when there
+# is no baseline or the baseline lacks the metric.
+metrics:
+  # At least 80% of cases pass, and no more than 5 points worse than main.
+  pass_rate: {min: 0.8, max_drop: 0.05}
+
+  # Trajectory checks are deterministic: every tool expectation must hold.
+  tool_calls.pass_rate: {min: 1.0}
+
+  # No case may crash.
+  error_rate: {max: 0.0}
+
+  # The LLM judge is noisy, so it gets a tolerance. Optional, because a run
+  # with --no-judge (e.g. on a hosted CI runner) has no judge metrics.
+  judge.mean: {max_drop: 0.10, optional: true}
+
+  # Latency and cost budgets relative to main.
+  latency_p95_ms: {max_increase_pct: 50}
+  llm_calls_mean: {max_increase: 1.0}
+
+# A case that passed in the baseline and fails now blocks the merge. So does a
+# new case that fails: a regression case added by `aeg fix from-trace` fails
+# until the fix lands, and the fix is what this pull request is for.
+block_on_new_failures: true
+
+# Case ids known to be flaky. Their flips are shown in the report but never
+# block, and they are left out of the metrics above. Keep this list short and
+# fix what is on it.
+quarantine: []

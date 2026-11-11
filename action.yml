@@ -1,0 +1,134 @@
+# agent-eval-gates release gate, as a reusable composite action.
+#
+#   - uses: himanshu22500/agent-eval-gates@v0
+#     with:
+#       report: runs/current.json
+#       baseline: evals/baseline.json
+#       config: evals/gate.yaml
+#       dataset: evals/datasets/support.yaml
+#
+# Runs `aeg gate run`, adds the report to the job summary, posts or updates one
+# PR comment, and ends with the gate's exit code: 1 fails the job (blocking the
+# merge when the check is required), 2 means the gate couldn't run (a missing
+# report or a bad config). Producing the run report (`aeg eval run`) is up to
+# the workflow, because it needs the repository's agent and its dependencies.
+#
+# Inputs reach the scripts through `env:` only, never as `${{ inputs.* }}`
+# inside `run:`, so a crafted input can't inject shell commands.
+
+name: agent-eval-gates gate
+description: Gate an agent eval run against a baseline and comment the result on the pull request.
+author: agent-eval-gates
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  report:
+    description: The eval run report to gate (JSON from `aeg eval run --out`).
+    required: true
+  baseline:
+    description: The baseline run report. When the file is missing, only absolute thresholds are checked.
+    required: false
+    default: ""
+  config:
+    description: The gate config (YAML). Empty uses the default (pass_rate may not drop; no case may break).
+    required: false
+    default: ""
+  dataset:
+    description: The dataset path, printed in the report's `aeg fix from-trace` commands.
+    required: false
+    default: ""
+  comment:
+    description: Post or update a PR comment with the report on pull_request events ("true" or "false").
+    required: false
+    default: "true"
+  python-version:
+    description: Python used to run agent-eval-gates.
+    required: false
+    default: "3.12"
+  package:
+    description: The pip spec agent-eval-gates is installed from (e.g. "agent-eval-gates==0.1.0", or a git URL).
+    required: false
+    default: agent-eval-gates
+  github-token:
+    description: Token used to post the PR comment (needs pull-requests write).
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  passed:
+    description: '"true" when the gate passed, else "false".'
+    value: ${{ steps.gate.outputs.passed }}
+  markdown-path:
+    description: Path of the Markdown report (the PR comment body).
+    value: ${{ steps.gate.outputs.markdown-path }}
+  exit-code:
+    description: The gate's exit code (0 pass, 1 regression, 2 usage error).
+    value: ${{ steps.gate.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Run the gate
+      id: gate
+      shell: bash
+      env:
+        AEG_REPORT: ${{ inputs.report }}
+        AEG_BASELINE: ${{ inputs.baseline }}
+        AEG_CONFIG: ${{ inputs.config }}
+        AEG_DATASET: ${{ inputs.dataset }}
+        AEG_PACKAGE: ${{ inputs.package }}
+      run: |
+        set -uo pipefail
+        markdown="$RUNNER_TEMP/gate.md"
+        json="$RUNNER_TEMP/gate.json"
+        args=(gate run --report "$AEG_REPORT" --markdown "$markdown" --json "$json")
+        if [ -n "$AEG_BASELINE" ]; then args+=(--baseline "$AEG_BASELINE"); fi
+        if [ -n "$AEG_CONFIG" ]; then args+=(--config "$AEG_CONFIG"); fi
+        if [ -n "$AEG_DATASET" ]; then args+=(--dataset "$AEG_DATASET"); fi
+
+        code=0
+        uv tool run --from "$AEG_PACKAGE" aeg "${args[@]}" || code=$?
+
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ "$code" -eq 0 ]; then
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "passed=false" >> "$GITHUB_OUTPUT"
+        fi
+        if [ -f "$markdown" ]; then
+          echo "markdown-path=$markdown" >> "$GITHUB_OUTPUT"
+          cat "$markdown" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Comment on the pull request
+      if: >-
+        inputs.comment == 'true'
+        && github.event_name == 'pull_request'
+        && steps.gate.outputs.markdown-path != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        BODY_FILE: ${{ steps.gate.outputs.markdown-path }}
+      run: |
+        set -uo pipefail
+        # One sticky comment: edit this token's last comment, else create one.
+        # A pull request from a fork gets a read-only token; the comment then
+        # fails but the job summary still holds the report.
+        gh pr comment "$PR_NUMBER" --edit-last --body-file "$BODY_FILE" \
+          || gh pr comment "$PR_NUMBER" --body-file "$BODY_FILE" \
+          || echo "::warning::could not comment on the pull request (read-only token?)"
+
+    - name: Finish with the gate's exit code
+      shell: bash
+      env:
+        CODE: ${{ steps.gate.outputs.exit-code }}
+      run: exit "${CODE:-2}"

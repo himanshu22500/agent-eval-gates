@@ -1,0 +1,110 @@
+# Eval gate for a repository whose agent is evaluated with agent-eval-gates.
+# Copy to .github/workflows/eval-gate.yml and adjust the paths and the agent.
+#
+# On every pull request: run the eval dataset against the PR's agent, gate the
+# run against the committed baseline, and post (or update) one PR comment with
+# the report. The job fails when the gate fails; make it a required check in
+# branch protection and a regression can't merge.
+#
+# Expected layout in your repository:
+#   evals/datasets/support.yaml   the dataset (cases + expected properties)
+#   evals/gate.yaml               the gate config (see examples/gate.yaml)
+#   evals/baseline.json           the baseline run, committed; refresh it with
+#                                 `aeg gate baseline --report runs/current.json`
+#                                 in the PR that changes expected behaviour.
+#
+# The LLM judge in CI. Judge scorers (and any agent that calls a model) run
+# through the signed-in Claude Code CLI by default, and a GitHub-hosted runner
+# has no Claude Code sign-in. Pick one:
+#   1. Deterministic scorers only: `aeg eval run ... --no-judge` (the default
+#      below). Contains/regex/JSON-schema/tool-call checks still gate the
+#      merge; `judge.*` rules marked `optional: true` are skipped.
+#   2. A self-hosted runner where `claude` is installed and signed in: drop
+#      `--no-judge` and set `runs-on` to that runner's labels.
+#   3. The optional Anthropic API provider: set AEG_JUDGE_MODEL to
+#      `anthropic:<model>`, install the `anthropic` package, and pass an API key
+#      from a repository secret (shown commented out below).
+# Your agent's own model calls need the same choice: a scripted or cached
+# agent in CI, a signed-in self-hosted runner, or an API key secret.
+
+name: Eval gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write # the gate's PR comment
+
+concurrency:
+  group: eval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the evals
+        # Your project's environment, with agent-eval-gates as a dependency.
+        env:
+          AEG_TRACE_STORE: runs/traces.db
+          # Option 3 above (API judge):
+          # AEG_JUDGE_MODEL: anthropic:claude-opus-5-5
+          # ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: >-
+          uv run aeg eval run
+          --dataset evals/datasets/support.yaml
+          --agent my_agent:agent
+          --out runs/current.json
+          --no-judge
+
+      - name: Gate against the baseline
+        # Exits with the gate's code (1 on a regression), so the job fails and
+        # the merge is blocked; the PR comment and job summary are written first.
+        uses: himanshu22500/agent-eval-gates@v0
+        with:
+          report: runs/current.json
+          baseline: evals/baseline.json
+          config: evals/gate.yaml
+          dataset: evals/datasets/support.yaml
+          # Pin the gate to the version your project uses:
+          # package: agent-eval-gates==0.1.0
+
+      - name: Keep the run and its traces
+        # The traces let you run `aeg fix from-trace <id>` on a failing case
+        # locally: download this artifact and pass --store runs/traces.db.
+        if: always()
+        uses: actions/upload-artifact@v4 # pin to a commit SHA in your repository
+        with:
+          name: eval-run
+          path: |
+            runs/current.json
+            runs/traces.db
+          if-no-files-found: ignore
+
+# Without the composite action, the gate step is three commands:
+#
+#   - name: Gate against the baseline
+#     id: gate
+#     run: >-
+#       uv run aeg gate run --report runs/current.json
+#       --baseline evals/baseline.json --config evals/gate.yaml
+#       --dataset evals/datasets/support.yaml --markdown gate.md
+#   - name: Comment on the pull request
+#     if: always() && hashFiles('gate.md') != ''
+#     env:
+#       GH_TOKEN: ${{ github.token }}
+#       PR: ${{ github.event.pull_request.number }}
+#     run: |
+#       gh pr comment "$PR" --edit-last --body-file gate.md \
+#         || gh pr comment "$PR" --body-file gate.md
+#
+# The comment step runs `if: always()`, so the report is posted even when the
+# gate fails, and the failed gate step still decides the job's result.
