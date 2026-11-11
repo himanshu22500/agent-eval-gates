@@ -1,10 +1,40 @@
 [project]
 name = "agent-eval-gates"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Production quality tooling for LLM agents: OpenTelemetry tracing, LLM-as-judge release gates, and a fix loop from failing traces to regression tests."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "himanshu22500" }]
 requires-python = ">=3.11"
+keywords = [
+    "llm",
+    "agents",
+    "evals",
+    "evaluation",
+    "llm-as-judge",
+    "opentelemetry",
+    "tracing",
+    "observability",
+    "mcp",
+    "release-gate",
+    "regression-testing",
+    "ci",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: System :: Monitoring",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
 dependencies = [
     "opentelemetry-api>=1.27",
     "opentelemetry-sdk>=1.27",
@@ -21,27 +51,90 @@ dependencies = [
     "uvicorn>=0.30",
 ]
 
+[project.optional-dependencies]
+# The optional Anthropic API provider (`anthropic:<model>`). Nothing requires
+# it: the default provider is the headless Claude Code CLI.
+anthropic = ["anthropic>=0.40"]
+
+[project.urls]
+Homepage = "https://github.com/himanshu22500/agent-eval-gates"
+Repository = "https://github.com/himanshu22500/agent-eval-gates"
+Issues = "https://github.com/himanshu22500/agent-eval-gates/issues"
+Changelog = "https://github.com/himanshu22500/agent-eval-gates/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/himanshu22500/agent-eval-gates/tree/main/docs"
+
 [project.scripts]
 aeg = "agent_eval_gates.cli:app"
 
 [build-system]
-requires = ["hatchling"]
+# 1.27 is the first hatchling with PEP 639 (`license-files`, Metadata 2.4).
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
+[tool.hatch.version]
+# Single source of truth: `__version__` in the package.
+path = "src/agent_eval_gates/__init__.py"
+
 [tool.hatch.build.targets.wheel]
+# Everything inside the package directory ships, data files included
+# (py.typed, the reference agent's *.md / *.yaml / *.json). Files ignored by
+# .gitignore (__pycache__, .aeg/) never do.
 packages = ["src/agent_eval_gates"]
+
+[tool.hatch.build.targets.sdist]
+# The sdist builds the wheel and runs the offline suite; tests read
+# examples/ and action.yml. benchmarks/ (scripts and measured results) stays
+# in the repository.
+include = [
+    "src/agent_eval_gates",
+    "tests",
+    "docs",
+    "examples",
+    "action.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+]
+exclude = [
+    ".aeg",
+    "**/__pycache__",
+    "**/*.pyc",
+]
+
+[tool.uv]
+# The version is read from __init__.py at build time; rebuild the editable
+# install's metadata when it changes, not only when pyproject.toml does.
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "src/agent_eval_gates/__init__.py" },
+]
 
 [dependency-groups]
 dev = [
+    "mypy>=1.13",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
     "ruff>=0.6",
+    "types-jsonschema>=4.21",
+    "types-PyYAML>=6.0",
 ]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["agent_eval_gates"]
+branch = true
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]
 
 [tool.ruff]
 target-version = "py311"
@@ -50,3 +143,17 @@ line-length = 88
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["E501"]  # the formatter owns line length
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+disallow_untyped_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+# Optional extra, imported lazily by llm/anthropic_api.py; usually not installed.
+module = ["anthropic", "anthropic.*"]
+ignore_missing_imports = true
