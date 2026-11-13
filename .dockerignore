@@ -1,0 +1,16 @@
+# Allowlist: the build context is only what the Dockerfile copies. Nothing
+# else (.env, .venv, .git, .aeg/ trace stores, benchmarks, tests) is sent to
+# the Docker daemon or can end up in a layer.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!.gitignore
+!src/
+
+# Never ship local state from inside the source tree.
+**/__pycache__
+**/*.py[cod]
+**/.aeg
+**/.DS_Store
