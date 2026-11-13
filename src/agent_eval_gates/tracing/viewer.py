@@ -23,7 +23,7 @@ from agent_eval_gates.tracing.tree import SpanNode, build_tree, digest
 MAX_VALUE_CHARS = 80
 
 # One colour per operation, so the shape of a run reads at a glance.
-_OPERATION_STYLES = {
+_OPERATION_STYLES: dict[str | None, str] = {
     C.OP_INVOKE_AGENT: "bold blue",
     C.OP_CHAT: "bold magenta",
     C.OP_EXECUTE_TOOL: "bold yellow",

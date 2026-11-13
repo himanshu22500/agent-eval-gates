@@ -14,11 +14,11 @@ import threading
 import time
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
-from opentelemetry.trace import format_span_id, format_trace_id
+from opentelemetry.trace import SpanContext, format_span_id, format_trace_id
 from pydantic import BaseModel, Field
 
 from agent_eval_gates.tracing import conventions as C
@@ -70,7 +70,8 @@ def span_to_dict(span: ReadableSpan) -> dict[str, Any]:
 
     Built by hand rather than through pydantic validation: this runs once per
     exported span, off the application's thread but on the export path."""
-    context = span.get_span_context()
+    # A finished SDK span always carries its context.
+    context = cast(SpanContext, span.get_span_context())
     parent = span.parent
     status = span.status
     resource = span.resource

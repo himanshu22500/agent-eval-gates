@@ -87,14 +87,16 @@ class KVCache:
             )
 
     def count(self, namespace: str | None = None) -> int:
-        sql, params = "SELECT COUNT(*) FROM kv", ()
+        sql = "SELECT COUNT(*) FROM kv"
+        params: tuple[str, ...] = ()
         if namespace is not None:
             sql, params = sql + " WHERE namespace = ?", (namespace,)
         with self._lock:
             return int(self._conn.execute(sql, params).fetchone()[0])
 
     def clear(self, namespace: str | None = None) -> None:
-        sql, params = "DELETE FROM kv", ()
+        sql = "DELETE FROM kv"
+        params: tuple[str, ...] = ()
         if namespace is not None:
             sql, params = sql + " WHERE namespace = ?", (namespace,)
         with self._lock, self._conn:

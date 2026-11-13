@@ -141,8 +141,9 @@ def parse_output(stdout: bytes, *, want_structured: bool) -> LLMResponse:
             _int(usage.get("cache_creation_input_tokens")) or 0
         )
     model_usage = data.get("modelUsage") or {}
+    raw_cost: Any = data.get("total_cost_usd")  # None -> TypeError below
     try:
-        cost = float(data.get("total_cost_usd"))
+        cost = float(raw_cost)
     except (TypeError, ValueError):
         cost = None
     return LLMResponse(

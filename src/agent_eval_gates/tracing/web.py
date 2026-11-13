@@ -368,9 +368,9 @@ class APIKeyMiddleware:
         if self._matches(request.headers.get("x-api-key")):
             return True
         cookie = request.cookies.get(COOKIE_NAME)
-        return bool(cookie) and hmac.compare_digest(
-            cookie.encode("utf-8"), self._cookie.encode("utf-8")
-        )
+        if not cookie:
+            return False
+        return hmac.compare_digest(cookie.encode("utf-8"), self._cookie.encode("utf-8"))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["path"] in _PUBLIC_PATHS:

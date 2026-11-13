@@ -13,7 +13,7 @@ import json
 import re
 from typing import Any
 
-from agent_eval_gates.evals.models import Expected
+from agent_eval_gates.evals.models import Expected, ToolExpectation
 from agent_eval_gates.fixloop.regression import clean_strings, summarize_trace
 from agent_eval_gates.llm.base import BaseProvider, LLMError
 from agent_eval_gates.tracing.tree import TraceDigest
@@ -168,7 +168,7 @@ async def infer_expectations(
             "(" + "; ".join(remarks) + ".)"
         )
     expected = Expected(
-        tools=tools,
+        tools=[ToolExpectation(name=name) for name in tools],
         forbidden_tools=forbidden,
         output_contains=contains,
         output_not_contains=not_contains,

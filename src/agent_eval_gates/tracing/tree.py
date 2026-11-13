@@ -6,6 +6,7 @@ record of what an agent actually did.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,7 +41,7 @@ def build_tree(spans: list[SpanRecord]) -> list[SpanNode]:
     return roots
 
 
-def walk(roots: list[SpanNode]):
+def walk(roots: list[SpanNode]) -> Iterator[SpanNode]:
     """Depth-first, in start order."""
     for root in roots:
         yield root
@@ -59,7 +60,7 @@ class ToolCall(BaseModel):
     duration_ms: float = 0.0
 
 
-def _ancestors(span: SpanRecord, by_id: dict[str, SpanRecord]):
+def _ancestors(span: SpanRecord, by_id: dict[str, SpanRecord]) -> Iterator[SpanRecord]:
     parent = by_id.get(span.parent_span_id or "")
     while parent is not None:
         yield parent
