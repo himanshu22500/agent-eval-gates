@@ -1,0 +1,10 @@
+{
+  "A1001": {"carrier": "ParcelNorth", "tracking": "PN-55120", "status": "in_transit", "last_scan": "Regional hub, Denver CO", "eta": "2026-12-03"},
+  "A1002": {"carrier": "ParcelNorth", "tracking": "PN-54001", "status": "delivered", "last_scan": "Front door, signed by resident", "eta": "2026-11-19"},
+  "A1003": {"carrier": "QuickShip", "tracking": "QS-88211", "status": "delivered", "last_scan": "Mailroom", "eta": "2026-10-14"},
+  "A1004": {"carrier": "QuickShip", "tracking": "QS-88990", "status": "delivered", "last_scan": "Front door", "eta": "2026-11-06"},
+  "A1005": {"carrier": "ParcelNorth", "tracking": "PN-55310", "status": "in_transit", "last_scan": "Departed origin facility, Reno NV", "eta": "2026-12-04"},
+  "A1006": {"carrier": "QuickShip", "tracking": "QS-90102", "status": "delivered", "last_scan": "Left at side entrance (photo on file)", "eta": "2026-11-28"},
+  "A1007": {"carrier": "ParcelNorth", "tracking": "PN-53007", "status": "delivered", "last_scan": "Front door", "eta": "2026-10-21"},
+  "A1008": {"carrier": "QuickShip", "tracking": "QS-90544", "status": "delivered", "last_scan": "Front porch", "eta": "2026-11-24"}
+}

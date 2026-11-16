@@ -1,0 +1,13 @@
+{
+  "today": "2026-12-01",
+  "orders": {
+    "A1001": {"customer": "C-17", "items": ["trail backpack"], "total": 89.0, "status": "shipped", "shipped_on": "2026-11-27", "delivered_on": null, "refund_status": "none"},
+    "A1002": {"customer": "C-22", "items": ["rain jacket"], "total": 120.0, "status": "delivered", "shipped_on": "2026-11-15", "delivered_on": "2026-11-19", "refund_status": "none"},
+    "A1003": {"customer": "C-31", "items": ["camp stove"], "total": 64.5, "status": "delivered", "shipped_on": "2026-10-10", "delivered_on": "2026-10-14", "refund_status": "none"},
+    "A1004": {"customer": "C-31", "items": ["water filter"], "total": 39.0, "status": "delivered", "shipped_on": "2026-11-02", "delivered_on": "2026-11-06", "refund_status": "refunded"},
+    "A1005": {"customer": "C-40", "items": ["sleeping bag"], "total": 149.0, "status": "in_transit", "shipped_on": "2026-11-29", "delivered_on": null, "refund_status": "none"},
+    "A1006": {"customer": "C-44", "items": ["headlamp", "batteries"], "total": 32.0, "status": "delivered", "shipped_on": "2026-11-24", "delivered_on": "2026-11-28", "refund_status": "none"},
+    "A1007": {"customer": "C-52", "items": ["hiking boots"], "total": 175.0, "status": "delivered", "shipped_on": "2026-10-17", "delivered_on": "2026-10-21", "refund_status": "none"},
+    "A1008": {"customer": "C-58", "items": ["trekking poles"], "total": 58.0, "status": "delivered", "shipped_on": "2026-11-20", "delivered_on": "2026-11-24", "refund_status": "none"}
+  }
+}
