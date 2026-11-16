@@ -32,6 +32,7 @@ client injects the trace context itself, and the server extracts it from
 from __future__ import annotations
 
 import inspect
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -339,7 +340,7 @@ def serve_stdio(
     For a short-lived server process launched by a client: each span is
     exported as it ends (``batch=False``), so nothing is lost when the client
     closes stdin and the process exits. ``store`` defaults to
-    ``$AEG_TRACE_STORE``; note that MCP stdio clients pass only a small safe
+    ``$AEG_TRACE_STORE`` (set it to an empty string for no store); note that MCP stdio clients pass only a small safe
     environment to the server, so set it in the client's server ``env``.
     JSONL and OTLP exporters and the content switch follow the settings too.
     """
@@ -348,9 +349,14 @@ def serve_stdio(
     from agent_eval_gates.config import get_settings
 
     settings = get_settings()
+    if store is None:
+        # AEG_TRACE_STORE set to "" turns the store off (no SQLite exporter).
+        store = (
+            None if os.environ.get("AEG_TRACE_STORE") == "" else settings.trace_store
+        )
     setup_tracing(
         service_name,
-        store=store or settings.trace_store,
+        store=store or None,
         jsonl=settings.trace_jsonl,
         otlp_endpoint=settings.otlp_endpoint or None,
         capture_content=settings.capture_content,
