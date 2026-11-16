@@ -1,0 +1,104 @@
+name: Release
+
+# Publishes agent-eval-gates to PyPI when a version tag is pushed.
+#
+# Cutting a release:
+#   1. Bump `__version__` in src/agent_eval_gates/__init__.py (the only place
+#      the version lives; the build reads it from there).
+#   2. In CHANGELOG.md, move the [Unreleased] entries under
+#      `## [X.Y.Z] - YYYY-MM-DD` and update the links at the bottom.
+#   3. Merge to main and wait for CI to pass.
+#   4. Tag that commit and push the tag:
+#        git tag vX.Y.Z && git push origin vX.Y.Z
+#   The build job fails if the tag doesn't match `__version__`.
+#
+# One-time setup, before the first tag (no API token or secret is stored;
+# PyPI Trusted Publishing exchanges this job's OIDC token instead):
+#   - On PyPI, add a trusted publisher (a "pending publisher" before the
+#     project exists): owner himanshu22500, repository agent-eval-gates,
+#     workflow release.yml, environment pypi.
+#   - In the GitHub repository settings, create the `pypi` environment
+#     (optionally with required reviewers and a v* tag rule).
+#
+# Running it by hand (workflow_dispatch) on a branch only builds and checks
+# the distributions; publishing happens only for a v* tag ref.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Offline test suite
+        run: |
+          uv sync --locked
+          uv run pytest -q
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Check distribution metadata
+        run: uvx twine check --strict dist/*
+
+      - name: Tag matches the package version
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The version the built wheel actually carries.
+          version=$(unzip -p dist/*.whl '*.dist-info/METADATA' | sed -n 's/^Version: //p')
+          echo "tag=$TAG wheel=$version"
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::tag $TAG does not match the package version $version"
+            exit 1
+          fi
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: publish to PyPI
+    needs: build
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/agent-eval-gates/
+    permissions:
+      id-token: write # Trusted Publishing (OIDC); nothing else is granted
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

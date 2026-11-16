@@ -8,3 +8,7 @@ __pycache__/
 dist/
 *.egg-info/
 .DS_Store
+benchmarks/.cache/
+.coverage
+coverage.xml
+htmlcov/

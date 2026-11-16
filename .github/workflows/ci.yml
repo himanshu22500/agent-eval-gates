@@ -1,8 +1,10 @@
 name: CI
 
-# Runs the OFFLINE test suite only: every test mocks the model (a scripted
+# Runs the OFFLINE checks only: every test mocks the model (a scripted
 # provider stands in for `claude -p`) and the network, so CI needs no secrets.
 # Live checks against the real model run on the maintainer's machine.
+#
+# Third-party actions are pinned by commit SHA; the comment names the tag.
 
 on:
   pull_request:
@@ -17,20 +19,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: tests (py${{ matrix.python }})
+  lint:
+    name: lint
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ["3.11", "3.13"]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
+
+      - name: Lockfile is up to date
+        run: uv lock --check
+
+      - name: Install dependencies
+        run: uv sync --locked
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -38,6 +45,205 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check .
 
-      - name: Offline test suite
-        run: uv run pytest -q
+  typecheck:
+    name: typecheck (mypy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: mypy (src/, settings in pyproject.toml)
+        run: uv run mypy
+
+  test:
+    name: tests (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Offline test suite with coverage
+        # The floor sits a few points under the measured total (branch
+        # coverage). Raise it as coverage grows.
+        run: >-
+          uv run pytest -q
+          --cov=agent_eval_gates
+          --cov-report=term-missing:skip-covered
+          --cov-report=xml
+          --cov-fail-under=78
+
+      - name: Upload coverage report
+        if: ${{ matrix.python == '3.12' && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Reference scenario (scripted model, no secrets)
+        # Prompt v2 regresses → the gate exits 1 → the failing trace becomes a
+        # regression case → prompt v3 passes the gate. Exits 1 if any step
+        # ends differently.
+        if: ${{ matrix.python == '3.12' }}
+        run: >-
+          uv run aeg scenario run
+          --workdir "$RUNNER_TEMP/aeg-scenario"
+          --results "$RUNNER_TEMP/scenario-ci.json"
+
+  package:
+    name: package (build, twine check, install)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        # uv builds the sdist, then the wheel from the sdist, so a file the
+        # sdist misses breaks this step.
+        run: uv build
+
+      - name: Check distribution metadata
+        run: uvx twine check --strict dist/*
+
+      - name: Check distribution contents
+        run: |
+          set -euo pipefail
+          unzip -l dist/*.whl | tee wheel.txt
+          grep -q 'agent_eval_gates/py.typed$' wheel.txt
+          if grep -Eq '[[:space:]/](tests|benchmarks|\.aeg)/' wheel.txt; then
+            echo "::error::the wheel ships tests/, benchmarks/ or .aeg/"; exit 1
+          fi
+          tar -tzf dist/*.tar.gz | tee sdist.txt
+          if grep -Eq '/(benchmarks|\.aeg|\.venv|\.git)/|/\.env$' sdist.txt; then
+            echo "::error::the sdist ships local or excluded files"; exit 1
+          fi
+
+      - name: Install the wheel into a fresh venv
+        run: |
+          set -euo pipefail
+          uv venv "$RUNNER_TEMP/wheel-venv"
+          uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" dist/*.whl
+
+      - name: Smoke-test the installed wheel
+        # Run outside the checkout so nothing imports from the source tree.
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/wheel-venv/bin/aeg" --help
+          "$RUNNER_TEMP/wheel-venv/bin/python" -c "import agent_eval_gates"
+          "$RUNNER_TEMP/wheel-venv/bin/python" - <<'EOF'
+          from importlib import metadata, resources
+
+          import agent_eval_gates
+
+          assert metadata.version("agent-eval-gates") == agent_eval_gates.__version__
+          assert (resources.files("agent_eval_gates") / "py.typed").is_file()
+          print("agent-eval-gates", agent_eval_gates.__version__, "OK")
+          EOF
+
+  docker:
+    name: docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE: agent-eval-gates:ci
+      CONTAINER: aeg-ci
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t "$IMAGE" .
+
+      - name: Refuses to serve on 0.0.0.0 without an API key
+        run: |
+          set -uo pipefail
+          code=0
+          timeout 60 docker run --rm "$IMAGE" > refused.txt 2>&1 || code=$?
+          cat refused.txt
+          if [ "$code" -ne 1 ] || ! grep -q "refusing to serve" refused.txt; then
+            echo "::error::expected exit 1 and a refusal without AEG_VIEWER_API_KEY (got $code)"
+            exit 1
+          fi
+
+      - name: Start the viewer
+        run: >-
+          docker run -d --name "$CONTAINER"
+          -e AEG_VIEWER_API_KEY=ci-key
+          -p 8811:8811
+          "$IMAGE"
+
+      - name: Wait for /healthz
+        run: |
+          set -uo pipefail
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8811/healthz; then
+              echo; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::/healthz did not answer within 60s"
+          exit 1
+
+      - name: Requests without the API key get 401
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8811/api/traces)
+          [ "$code" = "401" ] || { echo "::error::no key: expected 401, got $code"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H 'X-API-Key: ci-key' http://127.0.0.1:8811/api/traces)
+          [ "$code" = "200" ] || { echo "::error::with key: expected 200, got $code"; exit 1; }
+
+      - name: Runs as a non-root user
+        run: |
+          set -euo pipefail
+          uid=$(docker exec "$CONTAINER" id -u)
+          echo "uid=$uid"
+          [ "$uid" != "0" ] || { echo "::error::the container runs as root"; exit 1; }
+
+      - name: The image's HEALTHCHECK command passes
+        run: |
+          set -euo pipefail
+          # Run the exact command the image declares (["CMD", ...] minus "CMD").
+          mapfile -t check < <(docker image inspect "$IMAGE" | jq -r '.[0].Config.Healthcheck.Test[1:][]')
+          docker exec "$CONTAINER" "${check[@]}"
+
+      - name: Container logs
+        if: ${{ always() }}
+        run: docker logs "$CONTAINER" || true
+
+      - name: Remove the container
+        if: ${{ always() }}
+        run: docker rm -f "$CONTAINER" || true
