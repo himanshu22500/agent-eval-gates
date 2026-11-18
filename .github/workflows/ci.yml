@@ -94,7 +94,7 @@ jobs:
           --cov=agent_eval_gates
           --cov-report=term-missing:skip-covered
           --cov-report=xml
-          --cov-fail-under=78
+          --cov-fail-under=85
 
       - name: Upload coverage report
         if: ${{ matrix.python == '3.12' && !cancelled() }}
