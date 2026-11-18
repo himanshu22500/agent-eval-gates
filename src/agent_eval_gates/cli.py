@@ -7,6 +7,7 @@ import typer
 from agent_eval_gates.evals.cli import app as eval_app
 from agent_eval_gates.fixloop.cli import app as fix_app
 from agent_eval_gates.gate.cli import app as gate_app
+from agent_eval_gates.reference.cli import app as scenario_app
 from agent_eval_gates.tracing.cli import app as traces_app
 
 app = typer.Typer(
@@ -21,6 +22,11 @@ app.add_typer(
     gate_app, name="gate", help="Compare a run with a baseline; exit 1 on regression."
 )
 app.add_typer(fix_app, name="fix", help="Turn a failing trace into a regression case.")
+app.add_typer(
+    scenario_app,
+    name="scenario",
+    help="The reference agent: answer one message, or run the regression scenario.",
+)
 
 
 @app.callback()

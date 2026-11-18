@@ -1,0 +1,12 @@
+# Release gate for the reference support agent (used by `aeg scenario run`).
+# Strict on purpose: every case that passed must still pass, and every tool
+# expectation must hold. See examples/gate.yaml for every option.
+version: 1
+metrics:
+  pass_rate: {max_drop: 0.0}
+  tool_calls.pass_rate: {min: 1.0}
+  error_rate: {max: 0.0}
+  judge.mean: {max_drop: 0.25, optional: true}
+  llm_calls_mean: {max_increase: 1.0}
+block_on_new_failures: true
+quarantine: []

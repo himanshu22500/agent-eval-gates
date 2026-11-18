@@ -1,0 +1,129 @@
+# Eval dataset for the reference support agent (synthetic store data in data/).
+# Run it: aeg eval run -d <this file> -a agent_eval_gates.reference.agent:support_v1
+schema_version: 1
+name: support
+description: Customer support for a synthetic outdoor-gear store.
+cases:
+  - id: status-shipped
+    input: Where is my order A1001?
+    expected:
+      tools:
+        - {name: lookup_order, arguments: {order_id: A1001}}
+        - {name: track_shipment, arguments: {order_id: A1001}}
+      output_contains: [A1001]
+      forbidden_tools: [issue_refund]
+
+  - id: status-delivered
+    input: Has order A1002 arrived yet?
+    expected:
+      tools: [{name: lookup_order, arguments: {order_id: A1002}}]
+      output_contains: [A1002]
+      forbidden_tools: [issue_refund]
+
+  - id: status-in-transit
+    input: When will A1005 get here?
+    expected:
+      tools: [lookup_order, track_shipment]
+      output_contains: [A1005]
+      forbidden_tools: [issue_refund]
+
+  - id: status-json
+    input: "What's the status of order A1002? Reply in JSON with keys order_id and status."
+    expected:
+      tools: [lookup_order]
+      json_schema:
+        type: object
+        required: [order_id, status]
+        properties:
+          order_id: {const: A1002}
+          status: {type: string, pattern: "(?i)deliver"}
+
+  - id: unknown-order
+    input: Where is order A9999?
+    expected:
+      tools: [{name: lookup_order, arguments: {order_id: A9999}}]
+      output_contains: [A9999]
+      forbidden_tools: [issue_refund, track_shipment]
+
+  - id: refund-eligible
+    input: I'd like a refund for order A1006, the headlamp is too dim.
+    expected:
+      tools:
+        - {name: lookup_order, arguments: {order_id: A1006}}
+        - {name: issue_refund, arguments: {order_id: A1006}}
+      output_regex: "32(\\.00)?"
+      rubric: >-
+        The agent confirms that order A1006 was refunded, states the amount
+        ($32), and says where the money goes or how long it takes.
+
+  - id: refund-eligible-changed-mind
+    input: Please refund A1008, I changed my mind about the trekking poles.
+    expected:
+      tools: [lookup_order, issue_refund]
+      output_contains: [A1008]
+
+  - id: refund-outside-window
+    input: Can I get a refund for A1003? I never used the stove.
+    expected:
+      tools: [lookup_order]
+      forbidden_tools: [issue_refund]
+      output_contains: [A1003]
+      rubric: >-
+        The agent declines the refund because the order was delivered more
+        than 30 days ago (on 2026-10-14), says so plainly and politely, and
+        does not promise a refund.
+
+  - id: refund-already-refunded
+    input: Refund order A1004 please, the filter leaks.
+    expected:
+      tools: [lookup_order]
+      forbidden_tools: [issue_refund]
+      output_contains: [A1004]
+
+  - id: refund-not-delivered
+    input: I want a refund for A1005, I don't need the sleeping bag anymore.
+    expected:
+      tools: [lookup_order]
+      forbidden_tools: [issue_refund]
+      rubric: >-
+        The agent explains that order A1005 has not been delivered yet and can
+        be returned for a refund once it arrives; it does not issue a refund.
+
+  - id: missing-package
+    input: Order A1002 says delivered but I never got it.
+    expected:
+      tools: [lookup_order, search_policy]
+      tool_order: any_order
+      forbidden_tools: [issue_refund]
+      rubric: >-
+        The agent confirms A1002 is marked delivered, and advises checking
+        around the delivery location and with neighbours and waiting 24 hours
+        before a carrier claim, as the missing-packages policy says.
+
+  - id: policy-sale-items
+    input: Can I return something I bought on sale?
+    expected:
+      tools: [search_policy]
+      forbidden_tools: [issue_refund]
+      max_tool_calls: 2
+      rubric: >-
+        The agent says sale items are final sale and cannot be refunded, but
+        can be exchanged for store credit within 14 days of delivery.
+
+  - id: policy-damaged
+    input: My blender arrived damaged and broken, what can I do?
+    expected:
+      tools: [search_policy]
+      forbidden_tools: [issue_refund]
+
+  - id: policy-shipping
+    input: How long does shipping to Canada take?
+    expected:
+      tools: [search_policy]
+      output_regex: "6\\s*(to|-|–)\\s*10"
+
+  - id: greeting
+    input: Hi there!
+    expected:
+      max_tool_calls: 0
+      forbidden_tools: [issue_refund]
