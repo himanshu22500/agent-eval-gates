@@ -6,20 +6,20 @@ reads it automatically. Read it before starting work.
 ## The collaboration model
 
 ```
-issue ─▶ branch + code + offline tests ─▶ PR ─▶ CI (ruff + pytest + offline demo) 🟢
+issue ─▶ branch + code + offline tests ─▶ PR ─▶ CI (ruff, mypy, pytest, scenario, Docker) 🟢
       ─▶ maintainer live-verifies anything that touches a real model ─▶ merge
 ```
 
-During the MVP build (October–December 2026) the maintainer committed straight to
-`main`; from here on, work goes through issues and PRs.
+The initial build (October–December 2026) was committed straight to `main`; from
+here on, work goes through issues and PRs.
 
 There are two environments, and the split is baked into the test suite:
 
 | | CI / a cloud agent | The maintainer's machine |
 |---|---|---|
 | Write code + offline tests | ✅ | ✅ |
-| `uv run pytest` (all mocked) and `uv run aeg demo` (scripted model) | ✅ | ✅ |
-| Live runs through `claude -p` (`aeg demo --live`, judge agreement) | ❌ no sign-in | ✅ |
+| `uv run pytest` (all mocked) and `uv run aeg scenario run` (scripted model) | ✅ | ✅ |
+| Live runs through `claude -p` (`aeg scenario run --live`, judge agreement) | ❌ no sign-in | ✅ |
 | Record measured numbers in the README | ❌ | ✅ |
 
 ## Definition of Done (every change)
@@ -30,8 +30,9 @@ There are two environments, and the split is baked into the test suite:
    `httpx.MockTransport` for HTTP, `tmp_path` SQLite for stores, and the
    `spans` / `trace_db` fixtures in `tests/conftest.py` for tracing.
 3. **Numbers are measured, never written by hand.** Every number in the
-   README names the script that produced it, the command, and the hardware.
-   Until something is measured it is labelled **target**.
+   README is generated from a result file in `benchmarks/results/` that
+   records the command, parameters, version and hardware
+   (`benchmarks/render_readme.py`). Nothing unmeasured is stated as a result.
 4. **LLM calls go through `agent_eval_gates.llm`** (provider interface). The
    default is headless Claude Code (`claude-code:claude-opus-5-5`). Nothing may
    require an API key. Fable models are refused by `get_provider`.
@@ -53,6 +54,9 @@ There are two environments, and the split is baked into the test suite:
   the runner, reports, pairwise A/B.
 - `src/agent_eval_gates/gate/` — baseline comparison and the PR-comment report.
 - `src/agent_eval_gates/fixloop/` — failing trace → regression case → fix proposal.
-- `src/agent_eval_gates/demo/` — the support agent, its MCP server, the scenario.
-- `bench/` — the scripts behind every number in the README.
+- `src/agent_eval_gates/reference/` — the reference support agent, its MCP
+  server, the scripted model, and the regression scenario (`aeg scenario`).
+- `benchmarks/` — the scripts behind every number in the README; results in
+  `benchmarks/results/`.
+- `docs/` — architecture, tracing contract, operations, benchmarks, extending.
 - `examples/` — a GitHub Action and gate config to copy into another repo.

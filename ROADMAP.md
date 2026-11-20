@@ -15,8 +15,8 @@ dataset format, one gate, one loop from failure to test.
 - **Gate on change, not on absolutes.** Compare to a baseline with per-metric
   tolerances and flag every case that used to pass.
 - **No keys required.** Model work defaults to headless Claude Code; tests and
-  the default demo run with a scripted model.
-- **Honest numbers.** Every number comes from a script in `bench/`.
+  the default scenario run use a scripted model.
+- **Honest numbers.** Every number comes from a script in `benchmarks/`.
 
 ## Scope today
 
