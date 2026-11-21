@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # The headless CLI: binary (else `claude` on PATH) and per-call timeout.
     claude_bin: str = ""
     claude_timeout_seconds: float = 300.0
+    # How many `claude` processes run at once per process.
+    claude_max_parallel: int = 3
 
     # Hard cap on LLM calls per process, so a big dataset can't quietly spend
     # the plan. 0 disables the cap.

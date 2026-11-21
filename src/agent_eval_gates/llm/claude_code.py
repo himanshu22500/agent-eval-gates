@@ -1,7 +1,6 @@
 """Headless Claude Code (``claude -p``) as an LLM provider.
 
-The same pattern as daily-agent's backend: the signed-in CLI does the model
-work, so no API key is needed anywhere. Every call is locked down, because
+The signed-in CLI does the model work, so no API key is needed anywhere. Every call is locked down, because
 prompts can carry untrusted text (production traces, agent outputs):
 
 - ``--tools ""`` and ``--strict-mcp-config`` with no config: no tools, no MCP.
@@ -37,20 +36,32 @@ _DROPPED_VARS = (
 )
 
 # `claude` processes are heavy; cap how many run at once per process.
-_MAX_PARALLEL = int(os.environ.get("AEG_CLAUDE_MAX_PARALLEL", "3"))
 _SEMAPHORES: dict[int, asyncio.Semaphore] = {}
+
+
+def max_parallel() -> int:
+    """``AEG_CLAUDE_MAX_PARALLEL`` from the environment or ``.env`` (default 3)."""
+    from agent_eval_gates.config import get_settings
+
+    return max(1, get_settings().claude_max_parallel)
 
 
 def _semaphore() -> asyncio.Semaphore:
     loop_id = id(asyncio.get_running_loop())
     if loop_id not in _SEMAPHORES:
-        _SEMAPHORES[loop_id] = asyncio.Semaphore(_MAX_PARALLEL)
+        _SEMAPHORES[loop_id] = asyncio.Semaphore(max_parallel())
     return _SEMAPHORES[loop_id]
 
 
 def claude_binary() -> str:
-    """``AEG_CLAUDE_BIN``, else ``claude`` on PATH, else ``~/.local/bin/claude``."""
-    configured = os.environ.get("AEG_CLAUDE_BIN", "").strip()
+    """``AEG_CLAUDE_BIN`` (environment or ``.env``), else ``claude`` on PATH,
+    else ``~/.local/bin/claude``."""
+    from agent_eval_gates.config import get_settings
+
+    configured = (
+        os.environ.get("AEG_CLAUDE_BIN", "").strip()
+        or get_settings().claude_bin.strip()
+    )
     if configured:
         return configured
     return shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
