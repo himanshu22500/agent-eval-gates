@@ -115,6 +115,15 @@ jobs:
           --workdir "$RUNNER_TEMP/aeg-scenario"
           --results "$RUNNER_TEMP/scenario-ci.json"
 
+      - name: Upload scenario timings
+        if: ${{ matrix.python == '3.12' && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: scenario-ci
+          path: ${{ runner.temp }}/scenario-ci.json
+          if-no-files-found: warn
+          retention-days: 14
+
   package:
     name: package (build, twine check, install)
     runs-on: ubuntu-latest

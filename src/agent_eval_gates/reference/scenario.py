@@ -146,6 +146,19 @@ def _report_summary(path: Path) -> dict[str, Any]:
     }
 
 
+def _refund_issued(store: Path, trace_id: str) -> bool:
+    """Whether the production run actually called issue_refund."""
+    from agent_eval_gates.tracing.store import TraceStore
+
+    trace_store = TraceStore(store)
+    try:
+        return any(
+            s.name == "execute_tool issue_refund" for s in trace_store.spans(trace_id)
+        )
+    finally:
+        trace_store.close()
+
+
 class Scenario:
     def __init__(
         self,
@@ -186,6 +199,7 @@ class Scenario:
         *commands: list[str],
         expected_exit: int | None = 0,
         detail: dict[str, Any] | None = None,
+        fatal: bool = True,
     ) -> tuple[Step, str]:
         """Run one step (one or more commands, timed together)."""
         output, code, shown = [], 0, []
@@ -218,7 +232,7 @@ class Scenario:
                 else f"UNEXPECTED (exit {code}, expected {expected_exit})"
             )
             print(f"[{seconds:7.2f}s] {name:<18} exit {code}  {mark}", flush=True)
-        if not step.ok and expected_exit == 0:
+        if fatal and not step.ok and expected_exit == 0:
             raise RuntimeError(f"step {name} failed (exit {code}):\n{text[-3000:]}")
         return step, text
 
@@ -294,6 +308,10 @@ class Scenario:
         except (ValueError, KeyError, IndexError):
             pass
 
+        step.detail["refund_issued"] = _refund_issued(
+            self.workdir / "traces.db", trace_id
+        )
+
         _, tree = self.run("inspect-trace", self._aeg("traces", "show", trace_id))
         (self.workdir / "runs" / "production-trace.txt").write_text(tree)
 
@@ -338,6 +356,7 @@ class Scenario:
             "gate-passes",
             self.gate_command("runs/v3.json", "runs/v3-gate.md"),
             expected_exit=0,
+            fatal=False,
         )
 
         return ScenarioResult(

@@ -43,8 +43,18 @@ _STOP = frozenset(
 )
 
 
+def _stem(word: str) -> str:
+    """Crude suffix stripping, so "refund", "refunds" and "refunded" match."""
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3:
+            return word[: -len(suffix)]
+    return word
+
+
 def _terms(text: str) -> list[str]:
-    return [w for w in _WORD.findall(text.lower()) if w not in _STOP]
+    return [
+        _stem(w) for w in _WORD.findall(text.lower()) if w not in _STOP and len(w) > 2
+    ]
 
 
 @dataclass

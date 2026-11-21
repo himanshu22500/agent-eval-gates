@@ -108,6 +108,8 @@ def decide(rules: Rules, message: str, results: list[dict[str, Any]]) -> dict[st
     order = (seen.get("lookup_order") or {}).get("result")
 
     def policy_call() -> dict[str, Any]:
+        if intent == "missing":
+            return _call("search_policy", query="package marked delivered but missing")
         return _call("search_policy", query=message)
 
     # Refund without checking eligibility: the v2 regression.
