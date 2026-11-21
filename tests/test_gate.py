@@ -222,10 +222,10 @@ def test_quarantined_flips_never_block():
 
 def test_an_errored_case_never_passes():
     errored = _case("a", error="TimeoutError: tool server", scores=False)
-    assert errored.passed  # no scorer ran...
+    assert not errored.passed  # no scorer ran, but the crash counts...
     result = evaluate(_report(errored), None, GateConfig(metrics={}))
     outcome = result.cases[0]
-    assert not outcome.passed  # ...but the gate counts the crash
+    assert not outcome.passed  # ...and the gate agrees with the report
     assert outcome.failed_checks[0].scorer == "error"
 
 

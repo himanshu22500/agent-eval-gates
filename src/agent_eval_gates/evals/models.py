@@ -204,7 +204,8 @@ class CaseResult(BaseModel):
 
     @property
     def passed(self) -> bool:
-        return all(s.passed for s in self.scores)
+        """Every score passed and the run did not error (the gate's rule too)."""
+        return self.run.error is None and all(s.passed for s in self.scores)
 
     @property
     def failed_scores(self) -> list[Score]:

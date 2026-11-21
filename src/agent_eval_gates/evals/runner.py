@@ -263,7 +263,11 @@ class EvalRunner:
                         C.EVALUATION_NAME: score.name,
                         C.EVALUATION_SCORE_VALUE: float(score.value),
                         C.EVALUATION_SCORE_LABEL: "pass" if score.passed else "fail",
-                        C.EVALUATION_EXPLANATION: score.detail[:1000],
+                        C.EVALUATION_EXPLANATION: (
+                            to_attribute(score.detail[:1000])
+                            if CONFIG.capture_content
+                            else None
+                        ),
                     },
                 )
             span.set_attribute(C.AEG_EVAL_PASSED, all(s.passed for s in scores))
