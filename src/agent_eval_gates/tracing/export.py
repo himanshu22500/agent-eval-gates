@@ -158,7 +158,7 @@ class ResilientBatchSpanProcessor(SpanProcessor):
                 return
             self.stats.retries += 1
             delay = min(self.backoff_max_s, self.backoff_base_s * 2 ** (attempt - 1))
-            # Full jitter halves synchronized retries from many processes.
+            # Jitter (50-100% of the delay) spreads retries from many processes.
             time.sleep(delay * (0.5 + self._rng.random() / 2))
 
     # --- control ----------------------------------------------------------- #

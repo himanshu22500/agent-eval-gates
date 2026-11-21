@@ -145,20 +145,20 @@ server_name=)`).
 `agent_eval_gates.tracing.tree` defines how a trace is read:
 
 - **Tool calls** (`tool_calls`): every span with
-  `gen_ai.operation.name=execute_tool` that has no `execute_tool` ancestor,
-  in start order. An MCP call is therefore counted once, from the client
-  span, although four spans in the chain describe it (the SDK's SERVER span
-  also carries `gen_ai.operation.name=execute_tool`).
+  `gen_ai.operation.name=execute_tool` that has no tool-call ancestor, in
+  start order. The mcp SDK's own SERVER span also says `execute_tool`, but it
+  carries `mcp.method.name` and no `aeg.tool.transport`: it is protocol
+  plumbing, so it is never counted and never hides the spans nested in it.
+  An MCP call is therefore counted once, from the client `execute_tool` span.
 - **The agent run** (`agent_span`): the outermost `invoke_agent` span; its
   `aeg.input` and `aeg.output` are the run's input and output.
 - **LLM calls** (`llm_spans`): spans with `gen_ai.operation.name=chat`,
   optionally filtered by `aeg.llm.purpose`.
 
 Consequence for MCP: instrument the client. When only the server is
-instrumented (a client that does not use `call_tool`), the outermost
-`execute_tool`-operation span is the SDK's SERVER span, which carries no
-arguments, no result and no `aeg.tool.transport`; it is still counted, but
-with less detail.
+instrumented (a client that does not use `call_tool`), the call is counted
+from the server-side `execute_tool` span (`aeg.mcp.side=server`), which has
+the arguments and result but sits in the server's process.
 
 ## 5. How trace context crosses MCP
 
@@ -267,11 +267,9 @@ regression case; they are also where personal data ends up.
 
 - **The switch.** `CONFIG.capture_content` (default on).
   `setup_tracing(capture_content=False)` or `CONFIG.capture_content = False`
-  turns it off in-process. `AEG_CAPTURE_CONTENT=false` is applied by the
-  entry points that configure tracing from settings (the `aeg` eval
-  commands and `serve_stdio`); an application calling `setup_tracing()`
-  itself passes `capture_content=get_settings().capture_content` to honour
-  it.
+  turns it off in-process. `AEG_CAPTURE_CONTENT=false` is applied by
+  `setup_tracing()` whenever `capture_content` is not passed (the same goes
+  for `AEG_SAMPLE_RATIO` and `AEG_REDACT`).
 - **Off means absent.** Content attributes are not set and not even encoded.
   Structure stays: span names, models, token counts, `aeg.retrieval.count`,
   transport and server names, status and `error.type`. The status message of
