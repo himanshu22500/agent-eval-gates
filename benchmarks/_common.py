@@ -52,11 +52,17 @@ def hardware() -> dict[str, Any]:
         except (ValueError, OSError):
             info["memory_gb"] = None
         info["os"] = platform.platform()
-    try:
-        info["load_avg_1m"] = round(os.getloadavg()[0], 2)
-    except OSError:
-        info["load_avg_1m"] = None
+    info.update(load_avg())
     return info
+
+
+def load_avg() -> dict[str, Any]:
+    """The 1, 5 and 15 minute load averages (``None`` where unavailable)."""
+    try:
+        one, five, fifteen = (round(x, 2) for x in os.getloadavg())
+    except OSError:
+        return {"load_avg_1m": None, "load_avg_5m": None, "load_avg_15m": None}
+    return {"load_avg_1m": one, "load_avg_5m": five, "load_avg_15m": fifteen}
 
 
 def hardware_label(hw: dict[str, Any]) -> str:
@@ -97,7 +103,10 @@ def write_result(
     command: str,
     label: str = "",
     notes: str = "",
+    meta: dict[str, Any] | None = None,
 ) -> Path:
+    """Write ``benchmarks/results/<name>[-<label>].json``. ``meta`` adds keys
+    to the run metadata (e.g. the load average when the run started)."""
     from agent_eval_gates import __version__
 
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -113,6 +122,7 @@ def write_result(
             "package_version": __version__,
             "git_commit": git_commit(),
             "hardware": hardware(),
+            **(meta or {}),
         },
     }
     stem = f"{name}-{label}" if label else name
