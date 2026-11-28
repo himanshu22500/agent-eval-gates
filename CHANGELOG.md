@@ -123,6 +123,15 @@ agents, with a reference agent that exercises all of them.
   instrumented end to end on synthetic data. Its scenario shows a prompt
   change causing a regression, the gate blocking it, and the fix loop turning
   the failing trace into a regression test.
+- `aeg scenario run` runs that scenario through the real CLI and times each
+  step: offline with a deterministic scripted model (a CI step), or `--live`
+  through `claude -p`. `aeg scenario ask` answers one message and prints the
+  trace id. `--results` writes timings and outcomes as JSON.
+- AEG_CLAUDE_BIN and AEG_CLAUDE_MAX_PARALLEL are read from `.env` as well as
+  the environment.
+- A case whose agent run errored never passes, in the run report as in the
+  gate. Score explanations on eval spans follow the content-capture switch
+  and redaction.
 
 #### Packaging and operations
 
