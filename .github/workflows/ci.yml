@@ -45,6 +45,9 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check .
 
+      - name: README numbers match benchmarks/results
+        run: uv run python benchmarks/render_readme.py --check
+
   typecheck:
     name: typecheck (mypy)
     runs-on: ubuntu-latest
