@@ -1,0 +1,151 @@
+{
+  "benchmark": "tracing_sustained",
+  "label": "after",
+  "command": "uv run python benchmarks/tracing_overhead.py --sustained --rates 2000,5000,10000,20000,40000 --duration 5 --label after",
+  "params": {
+    "rates": [
+      2000,
+      5000,
+      10000,
+      20000,
+      40000
+    ],
+    "duration_s": 5.0,
+    "spans_per_run": 50,
+    "tick_ms": 5.0,
+    "seed": 7,
+    "exporter": "sqlite (batched)",
+    "capture_content": true,
+    "src": null,
+    "src_commit": null
+  },
+  "results": {
+    "rates": [
+      {
+        "target_spans_per_s": 2000,
+        "achieved_spans_per_s": 1988,
+        "producer_kept_up": true,
+        "duration_s": 5.0,
+        "spans_created": 9945,
+        "spans_stored": 9945,
+        "dropped": 0,
+        "export_stats": {
+          "received": 9945,
+          "exported": 9945,
+          "dropped_queue_full": 0,
+          "dropped_export_failed": 0,
+          "retries": 0,
+          "batches": 18
+        },
+        "max_queue_depth": 612,
+        "queue_depth_at_end": 408,
+        "final_flush_s": 0.044
+      },
+      {
+        "target_spans_per_s": 5000,
+        "achieved_spans_per_s": 4984,
+        "producer_kept_up": true,
+        "duration_s": 5.0,
+        "spans_created": 24939,
+        "spans_stored": 24939,
+        "dropped": 0,
+        "export_stats": {
+          "received": 24939,
+          "exported": 24939,
+          "dropped_queue_full": 0,
+          "dropped_export_failed": 0,
+          "retries": 0,
+          "batches": 14
+        },
+        "max_queue_depth": 2091,
+        "queue_depth_at_end": 459,
+        "final_flush_s": 0.032
+      },
+      {
+        "target_spans_per_s": 10000,
+        "achieved_spans_per_s": 7486,
+        "producer_kept_up": false,
+        "duration_s": 5.03,
+        "spans_created": 37638,
+        "spans_stored": 37638,
+        "dropped": 0,
+        "export_stats": {
+          "received": 37638,
+          "exported": 37638,
+          "dropped_queue_full": 0,
+          "dropped_export_failed": 0,
+          "retries": 0,
+          "batches": 19
+        },
+        "max_queue_depth": 2159,
+        "queue_depth_at_end": 774,
+        "final_flush_s": 0.147
+      },
+      {
+        "target_spans_per_s": 20000,
+        "achieved_spans_per_s": 7175,
+        "producer_kept_up": false,
+        "duration_s": 5.0,
+        "spans_created": 35904,
+        "spans_stored": 35904,
+        "dropped": 0,
+        "export_stats": {
+          "received": 35904,
+          "exported": 35904,
+          "dropped_queue_full": 0,
+          "dropped_export_failed": 0,
+          "retries": 0,
+          "batches": 18
+        },
+        "max_queue_depth": 2983,
+        "queue_depth_at_end": 1088,
+        "final_flush_s": 0.332
+      },
+      {
+        "target_spans_per_s": 40000,
+        "achieved_spans_per_s": 7466,
+        "producer_kept_up": false,
+        "duration_s": 5.0,
+        "spans_created": 37332,
+        "spans_stored": 37332,
+        "dropped": 0,
+        "export_stats": {
+          "received": 37332,
+          "exported": 37332,
+          "dropped_queue_full": 0,
+          "dropped_export_failed": 0,
+          "retries": 0,
+          "batches": 19
+        },
+        "max_queue_depth": 2387,
+        "queue_depth_at_end": 468,
+        "final_flush_s": 0.168
+      }
+    ],
+    "max_zero_drop_rate": 5000
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-06T18:41:03+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "c8b07a4-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 65.3,
+      "load_avg_5m": 137.38,
+      "load_avg_15m": 128.84
+    },
+    "load_avg_start": {
+      "load_avg_1m": 79.84,
+      "load_avg_5m": 147.57,
+      "load_avg_15m": 132.0
+    }
+  }
+}

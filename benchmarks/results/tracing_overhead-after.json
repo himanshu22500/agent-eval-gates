@@ -1,0 +1,172 @@
+{
+  "benchmark": "tracing_overhead",
+  "label": "after",
+  "command": "uv run python benchmarks/tracing_overhead.py --runs 100 --spans-per-run 50 --repeats 3 --label after",
+  "params": {
+    "runs": 100,
+    "spans_per_run": 50,
+    "repeats": 3,
+    "seed": 7,
+    "capture_content": true,
+    "src": null,
+    "src_commit": null
+  },
+  "results": [
+    {
+      "mode": "api-only",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 10.725,
+      "per_span_overhead_us_min": 9.055,
+      "per_span_overhead_us_max": 13.41,
+      "traced_spans_per_s": 90922,
+      "plain_s_median": 0.0014,
+      "traced_s_median": 0.0561,
+      "final_flush_s": 0.0,
+      "spans_created": 15300,
+      "spans_exported": null,
+      "export_stats": {
+        "received": 0,
+        "exported": 0,
+        "dropped_queue_full": 0,
+        "dropped_export_failed": 0,
+        "retries": 0,
+        "batches": 0
+      },
+      "sampler": null
+    },
+    {
+      "mode": "sdk-noexport",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 66.369,
+      "per_span_overhead_us_min": 61.981,
+      "per_span_overhead_us_max": 95.502,
+      "traced_spans_per_s": 15013,
+      "plain_s_median": 0.0012,
+      "traced_s_median": 0.3397,
+      "final_flush_s": 0.0,
+      "spans_created": 15300,
+      "spans_exported": null,
+      "export_stats": {
+        "received": 0,
+        "exported": 0,
+        "dropped_queue_full": 0,
+        "dropped_export_failed": 0,
+        "retries": 0,
+        "batches": 0
+      },
+      "sampler": null
+    },
+    {
+      "mode": "memory",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 68.51,
+      "per_span_overhead_us_min": 61.414,
+      "per_span_overhead_us_max": 107.341,
+      "traced_spans_per_s": 14531,
+      "plain_s_median": 0.0015,
+      "traced_s_median": 0.351,
+      "final_flush_s": 0.0,
+      "spans_created": 15300,
+      "spans_exported": 15300,
+      "export_stats": {
+        "received": 0,
+        "exported": 0,
+        "dropped_queue_full": 0,
+        "dropped_export_failed": 0,
+        "retries": 0,
+        "batches": 0
+      },
+      "sampler": null
+    },
+    {
+      "mode": "sqlite",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 108.247,
+      "per_span_overhead_us_min": 96.608,
+      "per_span_overhead_us_max": 152.821,
+      "traced_spans_per_s": 9217,
+      "plain_s_median": 0.0013,
+      "traced_s_median": 0.5533,
+      "final_flush_s": 0.254,
+      "spans_created": 15300,
+      "spans_exported": 15300,
+      "export_stats": {
+        "received": 15300,
+        "exported": 15300,
+        "dropped_queue_full": 0,
+        "dropped_export_failed": 0,
+        "retries": 0,
+        "batches": 8
+      },
+      "sampler": null
+    },
+    {
+      "mode": "jsonl",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 100.465,
+      "per_span_overhead_us_min": 92.129,
+      "per_span_overhead_us_max": 100.52,
+      "traced_spans_per_s": 9929,
+      "plain_s_median": 0.0013,
+      "traced_s_median": 0.5137,
+      "final_flush_s": 0.029,
+      "spans_created": 15300,
+      "spans_exported": 15300,
+      "export_stats": {
+        "received": 15300,
+        "exported": 15300,
+        "dropped_queue_full": 0,
+        "dropped_export_failed": 0,
+        "retries": 0,
+        "batches": 8
+      },
+      "sampler": null
+    },
+    {
+      "mode": "sampled-10",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 29.661,
+      "per_span_overhead_us_min": 25.495,
+      "per_span_overhead_us_max": 29.718,
+      "traced_spans_per_s": 33510,
+      "plain_s_median": 0.0012,
+      "traced_s_median": 0.1522,
+      "final_flush_s": 0.035,
+      "spans_created": 15300,
+      "spans_exported": 1938,
+      "export_stats": {
+        "received": 1938,
+        "exported": 1938,
+        "dropped_queue_full": 0,
+        "dropped_export_failed": 0,
+        "retries": 0,
+        "batches": 2
+      },
+      "sampler": "AegSampler(0.1)"
+    }
+  ],
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-06T18:40:33+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "c8b07a4-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 79.84,
+      "load_avg_5m": 147.57,
+      "load_avg_15m": 132.0
+    },
+    "load_avg_start": {
+      "load_avg_1m": 91.72,
+      "load_avg_5m": 152.1,
+      "load_avg_15m": 133.39
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "benchmark": "tracing_overhead",
+  "label": "before",
+  "command": "uv run python benchmarks/tracing_overhead.py --runs 100 --spans-per-run 50 --repeats 3 --label before --src <worktree of f5686bf>/src",
+  "params": {
+    "runs": 100,
+    "spans_per_run": 50,
+    "repeats": 3,
+    "seed": 7,
+    "capture_content": true,
+    "src": "<worktree of f5686bf>/src",
+    "src_commit": "f5686bf"
+  },
+  "results": [
+    {
+      "mode": "api-only",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 271.357,
+      "per_span_overhead_us_min": 139.63,
+      "per_span_overhead_us_max": 286.991,
+      "traced_spans_per_s": 3680,
+      "plain_s_median": 0.0353,
+      "traced_s_median": 1.3858,
+      "final_flush_s": 0.0,
+      "spans_created": 15300,
+      "spans_exported": null,
+      "export_stats": null,
+      "sampler": null
+    },
+    {
+      "mode": "sdk-noexport",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 216.852,
+      "per_span_overhead_us_min": 207.081,
+      "per_span_overhead_us_max": 348.389,
+      "traced_spans_per_s": 4606,
+      "plain_s_median": 0.0018,
+      "traced_s_median": 1.1072,
+      "final_flush_s": 0.0,
+      "spans_created": 15300,
+      "spans_exported": null,
+      "export_stats": null,
+      "sampler": null
+    },
+    {
+      "mode": "memory",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 350.679,
+      "per_span_overhead_us_min": 162.31,
+      "per_span_overhead_us_max": 494.392,
+      "traced_spans_per_s": 2850,
+      "plain_s_median": 0.0012,
+      "traced_s_median": 1.7893,
+      "final_flush_s": 0.0,
+      "spans_created": 15300,
+      "spans_exported": 15300,
+      "export_stats": null,
+      "sampler": null
+    },
+    {
+      "mode": "sqlite",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 290.289,
+      "per_span_overhead_us_min": 242.861,
+      "per_span_overhead_us_max": 307.98,
+      "traced_spans_per_s": 3442,
+      "plain_s_median": 0.002,
+      "traced_s_median": 1.4817,
+      "final_flush_s": 0.043,
+      "spans_created": 15300,
+      "spans_exported": 15300,
+      "export_stats": null,
+      "sampler": null
+    },
+    {
+      "mode": "jsonl",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 303.906,
+      "per_span_overhead_us_min": 245.454,
+      "per_span_overhead_us_max": 412.537,
+      "traced_spans_per_s": 3286,
+      "plain_s_median": 0.0016,
+      "traced_s_median": 1.5519,
+      "final_flush_s": 0.027,
+      "spans_created": 15300,
+      "spans_exported": 15300,
+      "export_stats": null,
+      "sampler": null
+    },
+    {
+      "mode": "sampled-10",
+      "spans_per_repeat": 5100,
+      "per_span_overhead_us_median": 210.312,
+      "per_span_overhead_us_min": 146.096,
+      "per_span_overhead_us_max": 347.398,
+      "traced_spans_per_s": 4749,
+      "plain_s_median": 0.0012,
+      "traced_s_median": 1.0738,
+      "final_flush_s": 0.018,
+      "spans_created": 15300,
+      "spans_exported": 2091,
+      "export_stats": null,
+      "sampler": "ParentBased(TraceIdRatioBased(0.1))"
+    }
+  ],
+  "notes": "measured against f5686bf",
+  "meta": {
+    "timestamp": "2026-12-06T18:40:21+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "ab2cfb7-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 91.72,
+      "load_avg_5m": 152.1,
+      "load_avg_15m": 133.39
+    },
+    "load_avg_start": {
+      "load_avg_1m": 90.45,
+      "load_avg_5m": 159.29,
+      "load_avg_15m": 135.03
+    }
+  }
+}
