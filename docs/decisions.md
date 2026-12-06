@@ -2,6 +2,100 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-07 — File formats carry a schema version
+
+Datasets and run reports carry `schema_version` (1), gate configs `version`
+(1, compared by major number) and the gate's JSON result `schema_version`.
+A reader refuses any other version instead of guessing, so a baseline or
+dataset written for an incompatible release fails loudly rather than gating
+on a misread file. Additive, optional fields keep the version. The trace
+store has no version table yet: its table is created when missing.
+
+## 2026-12-07 — Gate defaults: nothing that passed may break
+
+With no config, the gate uses `pass_rate: {max_drop: 0.0}` and
+`block_on_new_failures: true`: a case that passed in the baseline and fails
+now blocks the merge even if the pass rate holds (one fix can hide one
+break), and a new case that fails blocks too. Quarantined cases are left out
+and the case-derived metrics are recomputed without them, so a quarantine
+cannot drag a metric over a threshold. A case whose run errored never
+passes, whatever its scores. A missing baseline file is a warning, not an
+error: relative rules are skipped and only absolute thresholds apply, which
+lets the first pull request adopt the gate. `aeg gate baseline` refuses a run
+with errored cases or no cases unless `--force`.
+
+## 2026-12-07 — Viewer: an API key on every route but `/healthz`
+
+`aeg traces serve` binds 127.0.0.1 by default and refuses any other address
+without a key (or an explicit `--insecure`), because traces hold prompts and
+tool data. With a key, every route except `/healthz` needs it, as a bearer
+token, an `X-API-Key` header, or once as `?key=`: the viewer redirects to
+the same URL without the key and sets an HttpOnly, SameSite=Strict cookie
+holding an HMAC-derived token, never the key, so rotating the key logs every
+browser out. `/healthz` checks the store over a fresh read-only connection
+and stays open for probes. Pages are server-rendered with no JavaScript and a
+CSP that forbids scripts, since every value shown is untrusted model or tool
+output.
+
+## 2026-12-07 — Eval caching is per agent version
+
+`--cache` reuses an agent run only for the same agent name, version and
+input, and only when the agent has a version: without one, a code change
+could silently reuse stale runs. Errored runs are never cached, so a flaky
+failure is retried next time. A cached run keeps the trace id of the run that
+produced it, so the report still links to a trace that exists. Judge and
+pairwise verdicts are cached by model, prompt and schema.
+
+## 2026-12-07 — The judge is not called for a run that failed
+
+A run that errored without output gets a failed judge score ("not judged:
+the run failed") without a model call: there is nothing to grade, and
+spending plan usage on it would only produce noise. In pairwise comparison a
+failed run loses to a successful one without a call, and both orders are
+asked otherwise; disagreement between the orders is a tie, counted as
+position bias.
+
+## 2026-12-07 — Redaction happens at capture time
+
+Redactors run inside the instrumented process, on each content attribute
+after it is encoded and truncated, before any exporter sees it. The store,
+the collector and the viewer therefore never hold the raw value, and no
+backend needs its own scrubbing. Replacements are markers
+(`[REDACTED:<kind>]`) that keep JSON valid and that the fix loop recognises
+when a regression case would replay a placeholder. Built-ins (secret, email,
+card, phone, ip) are opt-in, since phone and ip patterns also match ordinary
+numbers.
+
+## 2026-12-07 — Head sampling, but eval runs are always kept
+
+`AegSampler` samples by trace id at the root and every child follows its
+parent, across processes too, so a trace is kept whole or not at all. A root
+span that belongs to an eval run is always sampled: an eval report must be
+able to read every case's tool calls from its trace. The ratio applies only
+when agent-eval-gates creates the tracer provider; an application's own
+provider keeps its sampler.
+
+## 2026-12-07 — The SQLite exporter inserts a batch with one statement
+
+The exporter writes a whole batch with one `INSERT OR REPLACE ... SELECT
+... FROM json_each(?)` instead of `executemany`. With several threads
+writing, `executemany` steps the statement once per row and re-acquires the
+GIL between rows, so writers convoy behind each other; one statement per
+batch keeps the work inside SQLite. Measured results are in
+[benchmarks.md](benchmarks.md). The store runs in WAL mode with a busy
+timeout and a retry on `database is locked`, so several processes on one host
+(an agent and its MCP servers) can write one store.
+
+## 2026-12-07 — The export pipeline fails open and counts what it drops
+
+Tracing must never slow or break the agent. Each exporter sits behind a
+`ResilientBatchSpanProcessor`: a bounded in-memory queue, a background
+thread exporting in batches, and retries with exponential backoff and jitter
+for a failed batch. When the queue is full or a batch fails every retry, the
+spans are dropped, never raised, and counted (`export_stats()`:
+`dropped_queue_full`, `dropped_export_failed`, `retries`), with a log
+warning, so loss is visible instead of silent.
+
 ## 2026-10-13 — Exporters hang off one resettable router processor
 
 OpenTelemetry allows one global tracer provider per process, and libraries
@@ -23,10 +117,10 @@ production observability is therefore ready for trajectory evals.
 
 ## 2026-10-13 — Headless Claude Code is the default LLM provider
 
-Judges, fix proposals and the demo agent call `claude -p` (the same pattern
-as daily-agent): no API key in `.env` or CI. Calls are locked down: no tools,
+Judges, fix proposals and the reference agent call `claude -p`: no API key
+in `.env` or CI. Calls are locked down: no tools,
 no MCP servers, hooks off, no saved session, an empty working directory, and
 `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` dropped. A process-wide call
-budget (`AEG_LLM_CALL_BUDGET`, default 100) stops a large dataset from quietly
+budget (`AEG_LLM_CALL_BUDGET`, default 1000) stops a large dataset from quietly
 spending the plan. Fable models are refused. An optional API adapter exists
 (`anthropic:<model>`) but nothing requires it.
