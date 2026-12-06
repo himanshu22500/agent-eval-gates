@@ -1,0 +1,318 @@
+{
+  "benchmark": "runner_throughput",
+  "label": "",
+  "command": "uv run python benchmarks/runner_throughput.py --cases 200,1000 --concurrency 1,8,64,256 --agent-latency-ms 0,50 --tools-per-case 3 --repeats 1 --max-ideal-s 15",
+  "params": {
+    "cases": [
+      200,
+      1000
+    ],
+    "concurrency": [
+      1,
+      8,
+      64,
+      256
+    ],
+    "agent_latency_ms": [
+      0.0,
+      50.0
+    ],
+    "tools_per_case": 3,
+    "seed": 11,
+    "repeats": 1,
+    "max_ideal_s": 15.0,
+    "scorers": "default_scorers() without a judge",
+    "tracing": "SDK + in-process span collector, no exporter"
+  },
+  "results": {
+    "configs": [
+      {
+        "cases": 200,
+        "concurrency": 1,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 649.6,
+        "wall_s_median": 0.308,
+        "wall_s_all": [
+          0.308
+        ],
+        "case_latency_ms_p50": 0.48,
+        "case_latency_ms_p95": 1.17,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 1539.4,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 8,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 510.7,
+        "wall_s_median": 0.392,
+        "wall_s_all": [
+          0.392
+        ],
+        "case_latency_ms_p50": 0.26,
+        "case_latency_ms_p95": 2.18,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 1957.9,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 64,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 230.3,
+        "wall_s_median": 0.868,
+        "wall_s_all": [
+          0.868
+        ],
+        "case_latency_ms_p50": 0.47,
+        "case_latency_ms_p95": 9.83,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 4341.8,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 256,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 195.2,
+        "wall_s_median": 1.025,
+        "wall_s_all": [
+          1.025
+        ],
+        "case_latency_ms_p50": 0.46,
+        "case_latency_ms_p95": 2.81,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 5122.9,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 1,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 18.7,
+        "wall_s_median": 10.696,
+        "wall_s_all": [
+          10.696
+        ],
+        "case_latency_ms_p50": 51.86,
+        "case_latency_ms_p95": 58.21,
+        "ideal_cases_per_s": 20.0,
+        "efficiency": 0.935,
+        "us_per_case": 53477.8,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 8,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 145.9,
+        "wall_s_median": 1.371,
+        "wall_s_all": [
+          1.371
+        ],
+        "case_latency_ms_p50": 52.24,
+        "case_latency_ms_p95": 63.34,
+        "ideal_cases_per_s": 160.0,
+        "efficiency": 0.9116,
+        "us_per_case": 6856.2,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 64,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 333.5,
+        "wall_s_median": 0.6,
+        "wall_s_all": [
+          0.6
+        ],
+        "case_latency_ms_p50": 151.97,
+        "case_latency_ms_p95": 242.77,
+        "ideal_cases_per_s": 1280.0,
+        "efficiency": 0.2606,
+        "us_per_case": 2998.4,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 200,
+        "concurrency": 256,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 302.2,
+        "wall_s_median": 0.662,
+        "wall_s_all": [
+          0.662
+        ],
+        "case_latency_ms_p50": 363.97,
+        "case_latency_ms_p95": 531.33,
+        "ideal_cases_per_s": 5120.0,
+        "efficiency": 0.059,
+        "us_per_case": 3309.5,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 1,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 607.6,
+        "wall_s_median": 1.646,
+        "wall_s_all": [
+          1.646
+        ],
+        "case_latency_ms_p50": 0.25,
+        "case_latency_ms_p95": 0.99,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 1645.7,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 8,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 333.8,
+        "wall_s_median": 2.996,
+        "wall_s_all": [
+          2.996
+        ],
+        "case_latency_ms_p50": 0.27,
+        "case_latency_ms_p95": 6.16,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 2995.5,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 64,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 935.2,
+        "wall_s_median": 1.069,
+        "wall_s_all": [
+          1.069
+        ],
+        "case_latency_ms_p50": 0.24,
+        "case_latency_ms_p95": 0.8,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 1069.3,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 256,
+        "agent_latency_ms": 0.0,
+        "cases_per_s": 465.7,
+        "wall_s_median": 2.147,
+        "wall_s_all": [
+          2.147
+        ],
+        "case_latency_ms_p50": 0.44,
+        "case_latency_ms_p95": 2.2,
+        "ideal_cases_per_s": null,
+        "efficiency": null,
+        "us_per_case": 2147.4,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 8,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 131.0,
+        "wall_s_median": 7.636,
+        "wall_s_all": [
+          7.636
+        ],
+        "case_latency_ms_p50": 52.26,
+        "case_latency_ms_p95": 97.61,
+        "ideal_cases_per_s": 160.0,
+        "efficiency": 0.8185,
+        "us_per_case": 7635.8,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 64,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 488.9,
+        "wall_s_median": 2.045,
+        "wall_s_all": [
+          2.045
+        ],
+        "case_latency_ms_p50": 118.02,
+        "case_latency_ms_p95": 211.72,
+        "ideal_cases_per_s": 1280.0,
+        "efficiency": 0.382,
+        "us_per_case": 2045.2,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      },
+      {
+        "cases": 1000,
+        "concurrency": 256,
+        "agent_latency_ms": 50.0,
+        "cases_per_s": 537.9,
+        "wall_s_median": 1.859,
+        "wall_s_all": [
+          1.859
+        ],
+        "case_latency_ms_p50": 450.97,
+        "case_latency_ms_p95": 609.17,
+        "ideal_cases_per_s": 5120.0,
+        "efficiency": 0.1051,
+        "us_per_case": 1859.0,
+        "pass_rate": 1.0,
+        "tool_calls_mean": 3.0
+      }
+    ],
+    "skipped": [
+      {
+        "cases": 1000,
+        "concurrency": 1,
+        "agent_latency_ms": 50.0,
+        "ideal_wall_s": 50.0
+      }
+    ]
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-06T18:44:00+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "c8b07a4-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 106.62,
+      "load_avg_5m": 124.8,
+      "load_avg_15m": 124.95
+    },
+    "load_avg_start": {
+      "load_avg_1m": 94.67,
+      "load_avg_5m": 126.33,
+      "load_avg_15m": 125.27
+    }
+  }
+}

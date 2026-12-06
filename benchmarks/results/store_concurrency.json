@@ -1,0 +1,627 @@
+{
+  "benchmark": "store_concurrency",
+  "label": "",
+  "command": "uv run python benchmarks/store_concurrency.py --writers 1,2,4,8 --spans-per-writer 10200 --repeats 2",
+  "params": {
+    "writers": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "spans_per_writer": 10200,
+    "spans_per_run": 50,
+    "repeats": 2,
+    "seed": 5,
+    "capture_content": true,
+    "pipeline": "setup_tracing(store=...): ResilientBatchSpanProcessor -> SQLiteSpanExporter (WAL)"
+  },
+  "results": {
+    "configs": [
+      {
+        "writers": 1,
+        "spans_per_s_median": 3203,
+        "spans_per_s_all": [
+          2224,
+          4182
+        ],
+        "wall_s_median": 3.513,
+        "spans_per_repeat": 10200,
+        "all_landed": true,
+        "retries": 0,
+        "repeats": [
+          {
+            "wall_s": 4.587,
+            "spans_created": 10200,
+            "spans_stored": 10200,
+            "distinct_span_ids": 10200,
+            "services": 1,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 2224,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 4.457,
+                "flush_s": 0.129,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 11
+                }
+              }
+            ]
+          },
+          {
+            "wall_s": 2.439,
+            "spans_created": 10200,
+            "spans_stored": 10200,
+            "distinct_span_ids": 10200,
+            "services": 1,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 4182,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 2.395,
+                "flush_s": 0.044,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 6
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "writers": 2,
+        "spans_per_s_median": 7249,
+        "spans_per_s_all": [
+          5357,
+          9141
+        ],
+        "wall_s_median": 3.02,
+        "spans_per_repeat": 20400,
+        "all_landed": true,
+        "retries": 0,
+        "repeats": [
+          {
+            "wall_s": 3.808,
+            "spans_created": 20400,
+            "spans_stored": 20400,
+            "distinct_span_ids": 20400,
+            "services": 2,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 5357,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 3.468,
+                "flush_s": 0.341,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 9
+                }
+              },
+              {
+                "writer": 1,
+                "spans": 10200,
+                "produce_s": 3.455,
+                "flush_s": 0.273,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 10
+                }
+              }
+            ]
+          },
+          {
+            "wall_s": 2.232,
+            "spans_created": 20400,
+            "spans_stored": 20400,
+            "distinct_span_ids": 20400,
+            "services": 2,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 9141,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 2.0,
+                "flush_s": 0.241,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 6
+                }
+              },
+              {
+                "writer": 1,
+                "spans": 10200,
+                "produce_s": 1.866,
+                "flush_s": 0.336,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 6
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "writers": 4,
+        "spans_per_s_median": 7916,
+        "spans_per_s_all": [
+          5831,
+          10001
+        ],
+        "wall_s_median": 5.538,
+        "spans_per_repeat": 40800,
+        "all_landed": true,
+        "retries": 0,
+        "repeats": [
+          {
+            "wall_s": 6.997,
+            "spans_created": 40800,
+            "spans_stored": 40800,
+            "distinct_span_ids": 40800,
+            "services": 4,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 5831,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 5.724,
+                "flush_s": 0.273,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 9
+                }
+              },
+              {
+                "writer": 1,
+                "spans": 10200,
+                "produce_s": 5.778,
+                "flush_s": 0.535,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 13
+                }
+              },
+              {
+                "writer": 2,
+                "spans": 10200,
+                "produce_s": 5.779,
+                "flush_s": 0.493,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 9
+                }
+              },
+              {
+                "writer": 3,
+                "spans": 10200,
+                "produce_s": 5.807,
+                "flush_s": 1.191,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 10
+                }
+              }
+            ]
+          },
+          {
+            "wall_s": 4.08,
+            "spans_created": 40800,
+            "spans_stored": 40800,
+            "distinct_span_ids": 40800,
+            "services": 4,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 10001,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 3.134,
+                "flush_s": 0.402,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 1,
+                "spans": 10200,
+                "produce_s": 3.133,
+                "flush_s": 0.806,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 2,
+                "spans": 10200,
+                "produce_s": 3.183,
+                "flush_s": 0.605,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 8
+                }
+              },
+              {
+                "writer": 3,
+                "spans": 10200,
+                "produce_s": 3.012,
+                "flush_s": 1.067,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "writers": 8,
+        "spans_per_s_median": 10038,
+        "spans_per_s_all": [
+          10873,
+          9203
+        ],
+        "wall_s_median": 8.186,
+        "spans_per_repeat": 81600,
+        "all_landed": true,
+        "retries": 0,
+        "repeats": [
+          {
+            "wall_s": 7.505,
+            "spans_created": 81600,
+            "spans_stored": 81600,
+            "distinct_span_ids": 81600,
+            "services": 8,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 10873,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 3.143,
+                "flush_s": 1.735,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 8
+                }
+              },
+              {
+                "writer": 1,
+                "spans": 10200,
+                "produce_s": 3.384,
+                "flush_s": 3.346,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 2,
+                "spans": 10200,
+                "produce_s": 3.183,
+                "flush_s": 0.29,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 3,
+                "spans": 10200,
+                "produce_s": 3.305,
+                "flush_s": 1.995,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 4,
+                "spans": 10200,
+                "produce_s": 3.4,
+                "flush_s": 2.615,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 6
+                }
+              },
+              {
+                "writer": 5,
+                "spans": 10200,
+                "produce_s": 3.346,
+                "flush_s": 1.427,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 6,
+                "spans": 10200,
+                "produce_s": 3.333,
+                "flush_s": 4.18,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 7,
+                "spans": 10200,
+                "produce_s": 3.248,
+                "flush_s": 2.027,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              }
+            ]
+          },
+          {
+            "wall_s": 8.867,
+            "spans_created": 81600,
+            "spans_stored": 81600,
+            "distinct_span_ids": 81600,
+            "services": 8,
+            "dropped": 0,
+            "retries": 0,
+            "all_landed": true,
+            "spans_per_s": 9203,
+            "writers": [
+              {
+                "writer": 0,
+                "spans": 10200,
+                "produce_s": 3.842,
+                "flush_s": 0.659,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 1,
+                "spans": 10200,
+                "produce_s": 4.192,
+                "flush_s": 4.724,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 2,
+                "spans": 10200,
+                "produce_s": 4.169,
+                "flush_s": 2.183,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 3,
+                "spans": 10200,
+                "produce_s": 3.899,
+                "flush_s": 1.837,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 4,
+                "spans": 10200,
+                "produce_s": 3.999,
+                "flush_s": 1.402,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 8
+                }
+              },
+              {
+                "writer": 5,
+                "spans": 10200,
+                "produce_s": 4.186,
+                "flush_s": 1.104,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 7
+                }
+              },
+              {
+                "writer": 6,
+                "spans": 10200,
+                "produce_s": 4.198,
+                "flush_s": 1.703,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 9
+                }
+              },
+              {
+                "writer": 7,
+                "spans": 10200,
+                "produce_s": 4.263,
+                "flush_s": 2.651,
+                "export_stats": {
+                  "received": 10200,
+                  "exported": 10200,
+                  "dropped_queue_full": 0,
+                  "dropped_export_failed": 0,
+                  "retries": 0,
+                  "batches": 8
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-06T18:42:30+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "c8b07a4-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 94.67,
+      "load_avg_5m": 126.33,
+      "load_avg_15m": 125.27
+    },
+    "load_avg_start": {
+      "load_avg_1m": 65.25,
+      "load_avg_5m": 129.0,
+      "load_avg_15m": 126.1
+    }
+  }
+}
