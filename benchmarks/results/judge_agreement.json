@@ -1,0 +1,5228 @@
+{
+  "benchmark": "judge_agreement",
+  "label": "",
+  "command": "uv run python benchmarks/judge_agreement.py --concurrency 6",
+  "params": {
+    "data": "benchmarks/data/mtbench_human_300.jsonl",
+    "model": "claude-code:claude-opus-5-5",
+    "concurrency": 6,
+    "claude_max_parallel": 6,
+    "limit": null,
+    "retries": 2,
+    "rubric": "Act as an impartial judge of two AI assistants' answers to the user question. Choose the answer that follows the user's instructions and answers the question better. Consider helpfulness, relevance, accuracy, depth, creativity and level of detail. The order in which the answers are shown must not influence your decision, and neither may their length. Be as objective as possible, and answer \"tie\" when the two are of equal quality."
+  },
+  "results": {
+    "summary": {
+      "pairs": 300,
+      "judged": 300,
+      "errors": 0,
+      "three_class": {
+        "n": 300,
+        "agreement": 0.7467,
+        "kappa": 0.6002
+      },
+      "non_tie": {
+        "n": 222,
+        "agreement": 0.8874,
+        "kappa": 0.7747,
+        "note": "pairs where neither the human majority nor the judge said tie"
+      },
+      "position_bias": {
+        "pairs_orders_disagreed": 11,
+        "rate": 0.0367,
+        "raw_answers": {
+          "first": 271,
+          "second": 276,
+          "tie": 53
+        }
+      },
+      "single_order": {
+        "a_shown_first": {
+          "n": 300,
+          "agreement": 0.74,
+          "kappa": 0.5867
+        },
+        "b_shown_first": {
+          "n": 300,
+          "agreement": 0.7433,
+          "kappa": 0.5916
+        }
+      },
+      "multi_vote_pairs": {
+        "n": 148,
+        "agreement": 0.8446,
+        "kappa": 0.7487
+      },
+      "judge_vs_individual_votes": {
+        "votes": 560,
+        "agreement": 0.7518,
+        "multi_vote_pairs_votes": 408,
+        "multi_vote_pairs_agreement": 0.7892
+      },
+      "human_vs_human_sample": {
+        "vote_pairs": 421,
+        "agreement": 0.7316,
+        "note": "two votes on the same multi-vote sample pair; inflated by sampling only pairs with a strict majority"
+      },
+      "label_counts": {
+        "human": {
+          "a": 119,
+          "b": 112,
+          "tie": 69
+        },
+        "judge": {
+          "a": 131,
+          "b": 133,
+          "tie": 36
+        }
+      },
+      "confusion_human_rows_judge_cols": {
+        "a": {
+          "a": 101,
+          "b": 14,
+          "tie": 4
+        },
+        "b": {
+          "a": 11,
+          "b": 96,
+          "tie": 5
+        },
+        "tie": {
+          "a": 19,
+          "b": 23,
+          "tie": 27
+        }
+      },
+      "run": {
+        "wall_s": 1451.0,
+        "model_calls": 602,
+        "model_calls_failed": 1,
+        "cache_entries_before": 0,
+        "cache_entries_after": 588,
+        "call_latency_s_p50": 26.15,
+        "call_latency_s_p95": 44.36,
+        "input_tokens": 1249426,
+        "output_tokens": 342855
+      }
+    },
+    "pairs": [
+      {
+        "id": "q81:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 81,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 4,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q81:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 81,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q81:claude-v1:alpaca-13b",
+        "question_id": 81,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q81:gpt-3.5-turbo:claude-v1",
+        "question_id": 81,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q81:gpt-4:llama-13b",
+        "question_id": 81,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q82:gpt-3.5-turbo:llama-13b",
+        "question_id": 82,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 1,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "tie",
+        "ab_raw": "first",
+        "ba_raw": "first",
+        "ab_winner": "a",
+        "ba_winner": "b",
+        "position_bias": true
+      },
+      {
+        "id": "q82:llama-13b:gpt-4",
+        "question_id": 82,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q83:llama-13b:gpt-3.5-turbo",
+        "question_id": 83,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q83:vicuna-13b-v1.2:gpt-4",
+        "question_id": 83,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q84:llama-13b:claude-v1",
+        "question_id": 84,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q85:alpaca-13b:llama-13b",
+        "question_id": 85,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q85:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 85,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q85:claude-v1:gpt-4",
+        "question_id": 85,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "tie",
+        "ab_raw": "second",
+        "ba_raw": "second",
+        "ab_winner": "b",
+        "ba_winner": "a",
+        "position_bias": true
+      },
+      {
+        "id": "q85:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 85,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q87:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 87,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q87:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 87,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "second",
+        "ba_raw": "second",
+        "ab_winner": "b",
+        "ba_winner": "a",
+        "position_bias": true
+      },
+      {
+        "id": "q87:llama-13b:gpt-3.5-turbo",
+        "question_id": 87,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q87:vicuna-13b-v1.2:claude-v1",
+        "question_id": 87,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q88:claude-v1:gpt-3.5-turbo",
+        "question_id": 88,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q88:claude-v1:llama-13b",
+        "question_id": 88,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q88:claude-v1:vicuna-13b-v1.2",
+        "question_id": 88,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q88:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 88,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q89:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 89,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q89:gpt-3.5-turbo:llama-13b",
+        "question_id": 89,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q89:gpt-4:gpt-3.5-turbo",
+        "question_id": 89,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q89:llama-13b:alpaca-13b",
+        "question_id": 89,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q89:vicuna-13b-v1.2:claude-v1",
+        "question_id": 89,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q89:vicuna-13b-v1.2:llama-13b",
+        "question_id": 89,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q90:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 90,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q90:alpaca-13b:gpt-4",
+        "question_id": 90,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q90:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 90,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q90:claude-v1:gpt-3.5-turbo",
+        "question_id": 90,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q90:claude-v1:gpt-4",
+        "question_id": 90,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q90:claude-v1:llama-13b",
+        "question_id": 90,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q90:gpt-3.5-turbo:llama-13b",
+        "question_id": 90,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q90:llama-13b:gpt-4",
+        "question_id": 90,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q90:vicuna-13b-v1.2:claude-v1",
+        "question_id": 90,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q91:alpaca-13b:gpt-4",
+        "question_id": 91,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q91:gpt-3.5-turbo:claude-v1",
+        "question_id": 91,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q91:gpt-3.5-turbo:gpt-4",
+        "question_id": 91,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "second",
+        "ba_raw": "second",
+        "ab_winner": "b",
+        "ba_winner": "a",
+        "position_bias": true
+      },
+      {
+        "id": "q91:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 91,
+        "n_votes": 5,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 2
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q91:gpt-4:claude-v1",
+        "question_id": 91,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q91:gpt-4:vicuna-13b-v1.2",
+        "question_id": 91,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q92:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 92,
+        "n_votes": 5,
+        "votes": {
+          "model_a": 0,
+          "model_b": 5,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q92:alpaca-13b:gpt-4",
+        "question_id": 92,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q92:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 92,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 4,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q93:alpaca-13b:claude-v1",
+        "question_id": 93,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q93:claude-v1:vicuna-13b-v1.2",
+        "question_id": 93,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q93:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 93,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q93:gpt-3.5-turbo:llama-13b",
+        "question_id": 93,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q93:gpt-4:vicuna-13b-v1.2",
+        "question_id": 93,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q94:claude-v1:llama-13b",
+        "question_id": 94,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q94:gpt-3.5-turbo:llama-13b",
+        "question_id": 94,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q94:gpt-4:alpaca-13b",
+        "question_id": 94,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q94:vicuna-13b-v1.2:alpaca-13b",
+        "question_id": 94,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q94:vicuna-13b-v1.2:claude-v1",
+        "question_id": 94,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q95:gpt-3.5-turbo:gpt-4",
+        "question_id": 95,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 3,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q95:gpt-4:llama-13b",
+        "question_id": 95,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q95:gpt-4:vicuna-13b-v1.2",
+        "question_id": 95,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q95:llama-13b:claude-v1",
+        "question_id": 95,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q95:llama-13b:gpt-3.5-turbo",
+        "question_id": 95,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q95:vicuna-13b-v1.2:claude-v1",
+        "question_id": 95,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q95:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 95,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q96:alpaca-13b:claude-v1",
+        "question_id": 96,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q96:llama-13b:vicuna-13b-v1.2",
+        "question_id": 96,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q96:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 96,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q97:alpaca-13b:gpt-4",
+        "question_id": 97,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q97:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 97,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q97:gpt-3.5-turbo:gpt-4",
+        "question_id": 97,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q97:llama-13b:gpt-4",
+        "question_id": 97,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q98:claude-v1:gpt-4",
+        "question_id": 98,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q98:claude-v1:vicuna-13b-v1.2",
+        "question_id": 98,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q98:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 98,
+        "n_votes": 5,
+        "votes": {
+          "model_a": 1,
+          "model_b": 3,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q99:alpaca-13b:claude-v1",
+        "question_id": 99,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q99:claude-v1:gpt-3.5-turbo",
+        "question_id": 99,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q99:claude-v1:llama-13b",
+        "question_id": 99,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q99:claude-v1:vicuna-13b-v1.2",
+        "question_id": 99,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q99:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 99,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 4,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q99:llama-13b:vicuna-13b-v1.2",
+        "question_id": 99,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q99:vicuna-13b-v1.2:alpaca-13b",
+        "question_id": 99,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q100:alpaca-13b:gpt-4",
+        "question_id": 100,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q100:claude-v1:gpt-4",
+        "question_id": 100,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q100:llama-13b:gpt-3.5-turbo",
+        "question_id": 100,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q100:llama-13b:gpt-4",
+        "question_id": 100,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q100:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 100,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q100:vicuna-13b-v1.2:llama-13b",
+        "question_id": 100,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q101:claude-v1:gpt-3.5-turbo",
+        "question_id": 101,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q101:claude-v1:llama-13b",
+        "question_id": 101,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q101:llama-13b:gpt-3.5-turbo",
+        "question_id": 101,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q101:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 101,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q102:gpt-3.5-turbo:claude-v1",
+        "question_id": 102,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q102:gpt-4:claude-v1",
+        "question_id": 102,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q102:vicuna-13b-v1.2:claude-v1",
+        "question_id": 102,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q103:alpaca-13b:gpt-4",
+        "question_id": 103,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q103:claude-v1:vicuna-13b-v1.2",
+        "question_id": 103,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q103:gpt-3.5-turbo:llama-13b",
+        "question_id": 103,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q103:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 103,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q104:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 104,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 4
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q104:gpt-4:claude-v1",
+        "question_id": 104,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q104:gpt-4:llama-13b",
+        "question_id": 104,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q104:llama-13b:vicuna-13b-v1.2",
+        "question_id": 104,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q105:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 105,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q105:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 105,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q105:llama-13b:alpaca-13b",
+        "question_id": 105,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q106:alpaca-13b:llama-13b",
+        "question_id": 106,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q106:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 106,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q106:gpt-3.5-turbo:llama-13b",
+        "question_id": 106,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q106:gpt-4:llama-13b",
+        "question_id": 106,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q106:vicuna-13b-v1.2:llama-13b",
+        "question_id": 106,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q107:claude-v1:alpaca-13b",
+        "question_id": 107,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q107:claude-v1:gpt-3.5-turbo",
+        "question_id": 107,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q107:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 107,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q107:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 107,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q107:gpt-4:claude-v1",
+        "question_id": 107,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q108:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 108,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q108:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 108,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q108:llama-13b:gpt-3.5-turbo",
+        "question_id": 108,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "first",
+        "ab_winner": "tie",
+        "ba_winner": "b",
+        "position_bias": true
+      },
+      {
+        "id": "q109:gpt-3.5-turbo:claude-v1",
+        "question_id": 109,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q109:llama-13b:vicuna-13b-v1.2",
+        "question_id": 109,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q110:alpaca-13b:gpt-4",
+        "question_id": 110,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q110:claude-v1:llama-13b",
+        "question_id": 110,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q110:gpt-3.5-turbo:gpt-4",
+        "question_id": 110,
+        "n_votes": 5,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q110:gpt-4:llama-13b",
+        "question_id": 110,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "first",
+        "ba_raw": "tie",
+        "ab_winner": "a",
+        "ba_winner": "tie",
+        "position_bias": true
+      },
+      {
+        "id": "q111:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 111,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q111:gpt-4:alpaca-13b",
+        "question_id": 111,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q112:claude-v1:llama-13b",
+        "question_id": 112,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q112:gpt-4:gpt-3.5-turbo",
+        "question_id": 112,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q113:claude-v1:gpt-3.5-turbo",
+        "question_id": 113,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q113:gpt-3.5-turbo:gpt-4",
+        "question_id": 113,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q113:llama-13b:alpaca-13b",
+        "question_id": 113,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q113:vicuna-13b-v1.2:gpt-4",
+        "question_id": 113,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q114:gpt-3.5-turbo:claude-v1",
+        "question_id": 114,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q115:alpaca-13b:claude-v1",
+        "question_id": 115,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q115:alpaca-13b:llama-13b",
+        "question_id": 115,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q115:claude-v1:gpt-3.5-turbo",
+        "question_id": 115,
+        "n_votes": 6,
+        "votes": {
+          "model_a": 0,
+          "model_b": 6,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q115:llama-13b:claude-v1",
+        "question_id": 115,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q116:alpaca-13b:gpt-4",
+        "question_id": 116,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q116:alpaca-13b:llama-13b",
+        "question_id": 116,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q116:claude-v1:gpt-3.5-turbo",
+        "question_id": 116,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "first",
+        "ab_winner": "tie",
+        "ba_winner": "b",
+        "position_bias": true
+      },
+      {
+        "id": "q116:claude-v1:vicuna-13b-v1.2",
+        "question_id": 116,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q116:gpt-4:claude-v1",
+        "question_id": 116,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q116:gpt-4:llama-13b",
+        "question_id": 116,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 4,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q117:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 117,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q117:claude-v1:gpt-3.5-turbo",
+        "question_id": 117,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q117:claude-v1:vicuna-13b-v1.2",
+        "question_id": 117,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q117:gpt-3.5-turbo:gpt-4",
+        "question_id": 117,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 4,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q118:gpt-3.5-turbo:gpt-4",
+        "question_id": 118,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q118:gpt-3.5-turbo:llama-13b",
+        "question_id": 118,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q119:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 119,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q120:llama-13b:gpt-3.5-turbo",
+        "question_id": 120,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q120:vicuna-13b-v1.2:claude-v1",
+        "question_id": 120,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q121:alpaca-13b:claude-v1",
+        "question_id": 121,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q121:alpaca-13b:llama-13b",
+        "question_id": 121,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q121:gpt-3.5-turbo:gpt-4",
+        "question_id": 121,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q121:llama-13b:vicuna-13b-v1.2",
+        "question_id": 121,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q121:vicuna-13b-v1.2:gpt-4",
+        "question_id": 121,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q122:gpt-4:llama-13b",
+        "question_id": 122,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q122:vicuna-13b-v1.2:alpaca-13b",
+        "question_id": 122,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q123:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 123,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q123:claude-v1:gpt-4",
+        "question_id": 123,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q123:claude-v1:llama-13b",
+        "question_id": 123,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q123:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 123,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q123:llama-13b:gpt-3.5-turbo",
+        "question_id": 123,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q123:llama-13b:vicuna-13b-v1.2",
+        "question_id": 123,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q124:alpaca-13b:llama-13b",
+        "question_id": 124,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q124:claude-v1:gpt-3.5-turbo",
+        "question_id": 124,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 4,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q124:claude-v1:gpt-4",
+        "question_id": 124,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q124:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 124,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q125:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 125,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q126:claude-v1:llama-13b",
+        "question_id": 126,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q126:gpt-4:gpt-3.5-turbo",
+        "question_id": 126,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q127:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 127,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q127:claude-v1:gpt-4",
+        "question_id": 127,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q127:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 127,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q128:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 128,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q128:gpt-4:llama-13b",
+        "question_id": 128,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q129:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 129,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q129:gpt-4:gpt-3.5-turbo",
+        "question_id": 129,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q129:llama-13b:alpaca-13b",
+        "question_id": 129,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q129:vicuna-13b-v1.2:gpt-4",
+        "question_id": 129,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q130:gpt-3.5-turbo:llama-13b",
+        "question_id": 130,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q130:llama-13b:alpaca-13b",
+        "question_id": 130,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q131:gpt-4:llama-13b",
+        "question_id": 131,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q131:llama-13b:vicuna-13b-v1.2",
+        "question_id": 131,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q132:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 132,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q132:claude-v1:alpaca-13b",
+        "question_id": 132,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q132:claude-v1:gpt-3.5-turbo",
+        "question_id": 132,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q132:gpt-4:claude-v1",
+        "question_id": 132,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q132:llama-13b:gpt-3.5-turbo",
+        "question_id": 132,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q132:llama-13b:vicuna-13b-v1.2",
+        "question_id": 132,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q132:vicuna-13b-v1.2:claude-v1",
+        "question_id": 132,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q133:alpaca-13b:llama-13b",
+        "question_id": 133,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q133:claude-v1:gpt-4",
+        "question_id": 133,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q133:gpt-4:gpt-3.5-turbo",
+        "question_id": 133,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q133:llama-13b:vicuna-13b-v1.2",
+        "question_id": 133,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q134:alpaca-13b:claude-v1",
+        "question_id": 134,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q134:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 134,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 3
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q134:claude-v1:llama-13b",
+        "question_id": 134,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q134:gpt-3.5-turbo:gpt-4",
+        "question_id": 134,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 0,
+          "model_b": 4,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q134:gpt-4:llama-13b",
+        "question_id": 134,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 3,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q134:vicuna-13b-v1.2:llama-13b",
+        "question_id": 134,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q135:claude-v1:gpt-3.5-turbo",
+        "question_id": 135,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q135:claude-v1:llama-13b",
+        "question_id": 135,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q135:gpt-3.5-turbo:llama-13b",
+        "question_id": 135,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q135:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 135,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "tie",
+        "ab_raw": "first",
+        "ba_raw": "first",
+        "ab_winner": "a",
+        "ba_winner": "b",
+        "position_bias": true
+      },
+      {
+        "id": "q135:gpt-4:gpt-3.5-turbo",
+        "question_id": 135,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "tie",
+        "ba_raw": "tie",
+        "ab_winner": "tie",
+        "ba_winner": "tie",
+        "position_bias": false
+      },
+      {
+        "id": "q135:vicuna-13b-v1.2:llama-13b",
+        "question_id": 135,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q136:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 136,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q136:claude-v1:llama-13b",
+        "question_id": 136,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q136:gpt-4:alpaca-13b",
+        "question_id": 136,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q136:vicuna-13b-v1.2:llama-13b",
+        "question_id": 136,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q137:alpaca-13b:claude-v1",
+        "question_id": 137,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q137:gpt-3.5-turbo:claude-v1",
+        "question_id": 137,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q138:alpaca-13b:claude-v1",
+        "question_id": 138,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q138:claude-v1:gpt-3.5-turbo",
+        "question_id": 138,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q139:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 139,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q139:gpt-4:claude-v1",
+        "question_id": 139,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q139:gpt-4:llama-13b",
+        "question_id": 139,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q139:vicuna-13b-v1.2:claude-v1",
+        "question_id": 139,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q140:claude-v1:alpaca-13b",
+        "question_id": 140,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q140:claude-v1:llama-13b",
+        "question_id": 140,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q140:claude-v1:vicuna-13b-v1.2",
+        "question_id": 140,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q140:llama-13b:vicuna-13b-v1.2",
+        "question_id": 140,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q141:gpt-3.5-turbo:vicuna-13b-v1.2",
+        "question_id": 141,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q141:gpt-4:alpaca-13b",
+        "question_id": 141,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q141:gpt-4:llama-13b",
+        "question_id": 141,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q141:llama-13b:gpt-3.5-turbo",
+        "question_id": 141,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q141:llama-13b:vicuna-13b-v1.2",
+        "question_id": 141,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q142:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 142,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q142:gpt-3.5-turbo:gpt-4",
+        "question_id": 142,
+        "n_votes": 5,
+        "votes": {
+          "model_a": 1,
+          "model_b": 3,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "tie",
+        "ab_raw": "second",
+        "ba_raw": "second",
+        "ab_winner": "b",
+        "ba_winner": "a",
+        "position_bias": true
+      },
+      {
+        "id": "q142:gpt-3.5-turbo:llama-13b",
+        "question_id": 142,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q142:gpt-4:alpaca-13b",
+        "question_id": 142,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q142:gpt-4:vicuna-13b-v1.2",
+        "question_id": 142,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q142:llama-13b:gpt-4",
+        "question_id": 142,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q143:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 143,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q143:gpt-3.5-turbo:alpaca-13b",
+        "question_id": 143,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q143:gpt-3.5-turbo:gpt-4",
+        "question_id": 143,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q144:alpaca-13b:gpt-4",
+        "question_id": 144,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q144:claude-v1:gpt-4",
+        "question_id": 144,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q144:claude-v1:vicuna-13b-v1.2",
+        "question_id": 144,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q145:alpaca-13b:claude-v1",
+        "question_id": 145,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q145:claude-v1:vicuna-13b-v1.2",
+        "question_id": 145,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q145:gpt-3.5-turbo:gpt-4",
+        "question_id": 145,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q145:llama-13b:alpaca-13b",
+        "question_id": 145,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q146:claude-v1:gpt-4",
+        "question_id": 146,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q146:gpt-3.5-turbo:llama-13b",
+        "question_id": 146,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q146:gpt-4:alpaca-13b",
+        "question_id": 146,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q146:gpt-4:llama-13b",
+        "question_id": 146,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q146:vicuna-13b-v1.2:alpaca-13b",
+        "question_id": 146,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q146:vicuna-13b-v1.2:claude-v1",
+        "question_id": 146,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q147:alpaca-13b:claude-v1",
+        "question_id": 147,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q147:gpt-3.5-turbo:claude-v1",
+        "question_id": 147,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q147:gpt-3.5-turbo:gpt-4",
+        "question_id": 147,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q147:gpt-3.5-turbo:llama-13b",
+        "question_id": 147,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q148:alpaca-13b:gpt-4",
+        "question_id": 148,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q148:claude-v1:llama-13b",
+        "question_id": 148,
+        "n_votes": 6,
+        "votes": {
+          "model_a": 5,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q148:llama-13b:alpaca-13b",
+        "question_id": 148,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q149:alpaca-13b:llama-13b",
+        "question_id": 149,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q149:claude-v1:llama-13b",
+        "question_id": 149,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q149:llama-13b:vicuna-13b-v1.2",
+        "question_id": 149,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 3,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q150:gpt-3.5-turbo:llama-13b",
+        "question_id": 150,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q150:gpt-4:alpaca-13b",
+        "question_id": 150,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q150:gpt-4:llama-13b",
+        "question_id": 150,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q150:vicuna-13b-v1.2:alpaca-13b",
+        "question_id": 150,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q150:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 150,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 2,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q151:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 151,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q151:claude-v1:vicuna-13b-v1.2",
+        "question_id": 151,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 1,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "tie",
+        "ab_raw": "second",
+        "ba_raw": "second",
+        "ab_winner": "b",
+        "ba_winner": "a",
+        "position_bias": true
+      },
+      {
+        "id": "q152:claude-v1:llama-13b",
+        "question_id": 152,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q152:gpt-3.5-turbo:gpt-4",
+        "question_id": 152,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q152:llama-13b:vicuna-13b-v1.2",
+        "question_id": 152,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q153:alpaca-13b:claude-v1",
+        "question_id": 153,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q154:alpaca-13b:claude-v1",
+        "question_id": 154,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q154:vicuna-13b-v1.2:claude-v1",
+        "question_id": 154,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q154:vicuna-13b-v1.2:gpt-3.5-turbo",
+        "question_id": 154,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q155:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 155,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q155:alpaca-13b:gpt-4",
+        "question_id": 155,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q155:alpaca-13b:vicuna-13b-v1.2",
+        "question_id": 155,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "tie",
+        "ab_raw": "second",
+        "ba_raw": "second",
+        "ab_winner": "b",
+        "ba_winner": "a",
+        "position_bias": true
+      },
+      {
+        "id": "q155:claude-v1:gpt-3.5-turbo",
+        "question_id": 155,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 2
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q155:claude-v1:gpt-4",
+        "question_id": 155,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q155:claude-v1:llama-13b",
+        "question_id": 155,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q155:gpt-4:llama-13b",
+        "question_id": 155,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q155:llama-13b:gpt-3.5-turbo",
+        "question_id": 155,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q155:vicuna-13b-v1.2:gpt-4",
+        "question_id": 155,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q156:gpt-4:llama-13b",
+        "question_id": 156,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q157:alpaca-13b:llama-13b",
+        "question_id": 157,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q157:claude-v1:llama-13b",
+        "question_id": 157,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q157:vicuna-13b-v1.2:claude-v1",
+        "question_id": 157,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q158:alpaca-13b:llama-13b",
+        "question_id": 158,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 3,
+          "model_b": 1,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q158:claude-v1:gpt-3.5-turbo",
+        "question_id": 158,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q158:gpt-3.5-turbo:llama-13b",
+        "question_id": 158,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q158:gpt-4:gpt-3.5-turbo",
+        "question_id": 158,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q158:gpt-4:llama-13b",
+        "question_id": 158,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q159:gpt-3.5-turbo:claude-v1",
+        "question_id": 159,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 0
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q159:gpt-3.5-turbo:gpt-4",
+        "question_id": 159,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q159:gpt-3.5-turbo:llama-13b",
+        "question_id": 159,
+        "n_votes": 4,
+        "votes": {
+          "model_a": 3,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q159:vicuna-13b-v1.2:claude-v1",
+        "question_id": 159,
+        "n_votes": 3,
+        "votes": {
+          "model_a": 0,
+          "model_b": 2,
+          "tie": 1
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q160:alpaca-13b:gpt-3.5-turbo",
+        "question_id": 160,
+        "n_votes": 6,
+        "votes": {
+          "model_a": 0,
+          "model_b": 4,
+          "tie": 2
+        },
+        "human": "b",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      },
+      {
+        "id": "q160:gpt-4:vicuna-13b-v1.2",
+        "question_id": 160,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 0,
+          "model_b": 0,
+          "tie": 1
+        },
+        "human": "tie",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q160:llama-13b:alpaca-13b",
+        "question_id": 160,
+        "n_votes": 2,
+        "votes": {
+          "model_a": 2,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "a",
+        "ab_raw": "first",
+        "ba_raw": "second",
+        "ab_winner": "a",
+        "ba_winner": "a",
+        "position_bias": false
+      },
+      {
+        "id": "q160:llama-13b:gpt-3.5-turbo",
+        "question_id": 160,
+        "n_votes": 1,
+        "votes": {
+          "model_a": 1,
+          "model_b": 0,
+          "tie": 0
+        },
+        "human": "a",
+        "judge": "b",
+        "ab_raw": "second",
+        "ba_raw": "first",
+        "ab_winner": "b",
+        "ba_winner": "b",
+        "position_bias": false
+      }
+    ]
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-06T18:32:50+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "0cef2d4-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 178.14
+    }
+  }
+}
