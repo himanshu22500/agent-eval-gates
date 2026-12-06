@@ -90,12 +90,14 @@ include = [
     "tests",
     "docs",
     "examples",
-    "action.yml",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE",
+    "/action.yml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
 ]
 exclude = [
+    # Needs benchmarks/, which stays in the repository.
+    "tests/test_benchmarks.py",
     ".aeg",
     "**/__pycache__",
     "**/*.pyc",
