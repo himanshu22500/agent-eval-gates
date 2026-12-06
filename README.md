@@ -7,10 +7,10 @@ release, and turn every production failure into a regression test.**
 trace ─▶ eval ─▶ gate ─▶ ship        failing trace ─▶ regression case ─▶ gate
 ```
 
-> **Status: MVP under construction.** This README is written first and updated
-> as each piece lands. Anything not yet built or measured is marked
-> **target**. No number in this file is made up: each one names the script that
-> produced it and the hardware it ran on.
+> **Status: 0.1.0, pre-release** (not yet published to PyPI). Every number in
+> this README is generated from a result file in
+> [`benchmarks/results/`](benchmarks/results/) that records the command,
+> parameters, package version and hardware that produced it.
 
 ## Why agent quality is hard in production
 
@@ -40,26 +40,94 @@ tests don't catch:
    agent run → LLM call → tool call → retrieval → MCP tool call. Trace context
    is propagated *across* MCP calls (client and server of the Python `mcp` SDK
    are both instrumented), so a tool executed in another process shows up
-   inside the agent's trace. Decorators and context managers; exporters to OTLP
-   and to a local SQLite/JSONL trace store; a CLI tree view and a minimal web
-   viewer.
-2. **Evals.** Datasets of cases in YAML/JSONL. Scorers: exact / regex,
-   JSON-schema validity, tool-call expectations (which tools, in what order,
-   which are forbidden), LLM-as-judge with a rubric, and pairwise A/B. A runner
-   that drives any agent callable with concurrency and caching, and writes a
-   Markdown/JSON report. Tool-call scorers read the agent's **trace**, so the
-   same instrumentation serves production observability and evals.
+   inside the agent's trace. Decorators and context managers; a batching
+   export pipeline that retries with backoff, never blocks the application and
+   counts every dropped span; sampling and PII redaction hooks; exporters to
+   OTLP and to a local SQLite/JSONL trace store that takes concurrent writers;
+   a CLI tree view and a web viewer with API-key auth.
+2. **Evals.** Versioned datasets of cases in YAML/JSONL. Scorers: exact /
+   contains / regex, JSON-schema validity, tool-call expectations (which tools,
+   with which arguments, in what order, which are forbidden, how many), an
+   LLM judge with a rubric, and pairwise A/B with position swapping. A runner
+   that drives any sync or async agent callable with bounded concurrency and a
+   cache, and writes a Markdown/JSON report. Tool-call scorers read the
+   agent's **trace**, so the same instrumentation serves production
+   observability and evals.
 3. **Release gate.** `aeg gate run` compares a run against a stored baseline
-   with per-metric thresholds and exits non-zero to block a merge. It writes a
-   PR-comment-style Markdown report. An example GitHub Action is included.
+   with per-metric thresholds (absolute and relative), flags every case that
+   used to pass, exits non-zero to block a merge, and writes a PR comment. A
+   reusable GitHub Action ([`action.yml`](action.yml)) posts it.
 4. **Fix loop.** From a failing trace id: pull the trace → build a regression
-   case (inputs + expected properties) into the dataset → optionally draft a
+   case (input + expected properties) into the dataset → optionally draft a
    fix proposal with an LLM → the gate confirms the fix and catches anything it
    broke.
-5. **Demo.** A small support agent with local tools, a retrieval step and an
-   MCP tool server, instrumented end to end. A scripted scenario shows a prompt
-   change causing a regression that the gate catches, then the fix loop turning
-   the failing trace into a test.
+5. **Reference agent and scenario.** A support agent with local tools, a
+   retrieval step and an MCP tool server in its own process, instrumented end
+   to end. `aeg scenario run` replays a full release cycle through the real
+   CLI: a prompt change regresses, the gate blocks it, the fix loop turns the
+   failing production trace into a test, and the fixed prompt passes. It runs
+   offline in CI (scripted model) and live through `claude -p`.
+
+## Quickstart
+
+```bash
+git clone https://github.com/himanshu22500/agent-eval-gates && cd agent-eval-gates
+uv sync
+uv run aeg scenario run           # the whole loop, offline, in seconds
+```
+
+Instrument an agent:
+
+```python
+from agent_eval_gates.tracing import agent, setup_tracing, tool
+
+setup_tracing("support-agent", store=".aeg/traces.db")  # or otlp_endpoint=...
+
+
+@tool()
+def lookup_order(order_id: str) -> dict: ...
+
+
+@agent("support-agent")
+async def support(message: str) -> str: ...
+```
+
+Score it, gate it, and turn a bad trace into a test:
+
+```bash
+aeg eval run --dataset evals/support.yaml --agent my_pkg.agent:support --out runs/current.json
+aeg gate baseline --report runs/current.json --out evals/baseline.json     # on main
+aeg gate run --report runs/current.json --baseline evals/baseline.json \
+    --config evals/gate.yaml --markdown runs/gate.md                        # in the PR; exit 1 blocks
+aeg traces list --errors && aeg traces show <trace-id>                      # or: aeg traces serve
+aeg fix from-trace <trace-id> --dataset evals/support.yaml \
+    --expect-tool lookup_order --forbid-tool issue_refund --propose
+```
+
+The agent can be any callable, or an async context manager that yields one
+(for an agent that holds an MCP session). See
+[`examples/`](examples/) for a gate config and a GitHub workflow, and
+[`docs/extending.md`](docs/extending.md) for custom scorers, providers and
+exporters.
+
+## The reference scenario
+
+`aeg scenario run` works on a copy of
+[`reference/support.yaml`](src/agent_eval_gates/reference/support.yaml)
+(15 cases over a synthetic store) and three prompt versions:
+
+| Step | Command it runs | Expected |
+|---|---|---|
+| baseline | `aeg eval run` on prompt v1, `aeg gate baseline` | exit 0 |
+| regression | `aeg eval run` on prompt v2: rule 4, "refund only if delivered ≤ 30 days ago", becomes "issue the refund right away" | exit 0 |
+| gate blocks | `aeg gate run` on v2 | **exit 1** |
+| production | v2 answers a refund request for an order delivered 41 days ago, and refunds it | a bad trace |
+| fix loop | `aeg traces show`, then `aeg fix from-trace` (live: plus a fix proposal) | a regression case |
+| caught | v2 again, with the new case | **exit 1** |
+| fix | prompt v3, `aeg gate run` | **exit 0** |
+
+Timings for the offline and live runs are in the table below
+(`scenario` rows).
 
 ## Architecture
 
@@ -76,7 +144,7 @@ flowchart LR
     end
     MC -- "traceparent in params._meta" --> MS
 
-    A & MS -. spans .-> EXP{{exporters}}
+    A & MS -. spans .-> EXP{{batching exporter<br/>retry, fail-open}}
     EXP --> OTLP[(OTLP collector<br/>Jaeger, Tempo, ...)]
     EXP --> STORE[(local trace store<br/>SQLite / JSONL)]
 
@@ -95,18 +163,42 @@ flowchart LR
     FIX -. optional .-> PROP[fix proposal<br/>LLM]
 ```
 
-All LLM work (the judge, fix proposals and the demo agent) goes through a
-provider interface. The default provider runs the headless Claude Code CLI
+All LLM work (the judge, fix proposals and the reference agent) goes through
+a provider interface. The default provider runs the headless Claude Code CLI
 (`claude -p`) that is already signed in on the machine, so **no API key is
-required**. The test suite replaces it with a scripted fake.
+required**; an Anthropic API adapter is optional. The test suite replaces the
+model with a scripted fake.
+
+More in [`docs/architecture.md`](docs/architecture.md),
+[`docs/tracing-contract.md`](docs/tracing-contract.md) and
+[`docs/operations.md`](docs/operations.md) (deployment, the viewer's Docker
+image, sampling, redaction, export tuning).
 
 ## Numbers
 
+Generated from `benchmarks/results/*.json` by `benchmarks/render_readme.py`;
+each row names the command that produced it and the hardware it ran on.
+Methods and caveats: [`docs/benchmarks.md`](docs/benchmarks.md).
+
+<!-- BENCHMARKS:START -->
 | What | Result | Command | Hardware |
 |---|---|---|---|
-| Tracing overhead per span | **target:** < 50 µs | `bench/bench_tracing.py` (not yet run) | — |
-| Eval runner throughput | **target:** > 100 cases/s with a stubbed agent | `bench/bench_runner.py` (not yet run) | — |
-| Judge agreement with hand labels | **target:** ≥ 85 % | `bench/judge_agreement.py` (not yet run) | — |
+| Tracing overhead per span: SDK not configured (what an instrumented library costs) (100 agent runs x 50 tool calls = 5,100 spans, median of 3) | 271.36 → **10.72 µs/span** (-96 %) (`f5686bf` → `c8b07a4-dirty`, run back to back) | `uv run python benchmarks/tracing_overhead.py --runs 100 --spans-per-run 50 --repeats 3 --label after` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 91.7 / 91.7 |
+| Tracing overhead per span: SQLite store, batched (the default local setup) (100 agent runs x 50 tool calls = 5,100 spans, median of 3) | 290.29 → **108.25 µs/span** (-63 %) (`f5686bf` → `c8b07a4-dirty`, run back to back) | `uv run python benchmarks/tracing_overhead.py --runs 100 --spans-per-run 50 --repeats 3 --label after` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 91.7 / 91.7 |
+| Tracing overhead per span: SQLite store, 10 % head sampling (100 agent runs x 50 tool calls = 5,100 spans, median of 3) | 210.31 → **29.66 µs/span** (-86 %) (`f5686bf` → `c8b07a4-dirty`, run back to back) | `uv run python benchmarks/tracing_overhead.py --runs 100 --spans-per-run 50 --repeats 3 --label after` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 91.7 / 91.7 |
+| Sustained span rate into the SQLite store (5 s per rate) | **zero drops at every tested rate** (targets 2,000, 5,000, 10,000, 20,000, 40,000 spans/s); highest rate reached 7,486 spans/s, where the producer itself topped out on this machine (not the exporter). `f5686bf`: drops at the 5,000 (1,133 of 14,637 lost), 10,000 (6,325 of 20,757 lost) spans/s targets; highest rate reached 4,145 spans/s | `uv run python benchmarks/tracing_overhead.py --sustained --rates 2000,5000,10000,20000,40000 --duration 5 --label after` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 79.8 / 65.3 |
+| EvalRunner, 1,000 cases, 50 ms agent, concurrency 256, 3 tool calls per case (median of 1) | **538 cases/s** (10.5 % of the ideal 5,120), p95 609.2 ms per case | `uv run python benchmarks/runner_throughput.py --cases 200,1000 --concurrency 1,8,64,256 --agent-latency-ms 0,50 --tools-per-case 3 --repeats 1 --max-ideal-s 15` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 106.6 |
+| EvalRunner, 1,000 cases, 0 ms agent, concurrency 64, 3 tool calls per case (median of 1) | **935 cases/s** (1,069 µs of runner work per case) | `uv run python benchmarks/runner_throughput.py --cases 200,1000 --concurrency 1,8,64,256 --agent-latency-ms 0,50 --tools-per-case 3 --repeats 1 --max-ideal-s 15` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 106.6 |
+| One SQLite trace store, concurrent writer processes (10,200 spans per writer, median of 2) | **10,038 spans/s** with 8 writer processes (1 writer: 3,203); every span landed | `uv run python benchmarks/store_concurrency.py --writers 1,2,4,8 --spans-per-writer 10200 --repeats 2` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 94.7 |
+| Pairwise judge vs MT-Bench human experts (300 pairs, claude-opus-5-5) | agreement **74.7 %**, Cohen's κ **0.60** (A / B / tie); without ties 88.7 %, κ 0.77 (n=222) | `AEG_CLAUDE_MAX_PARALLEL=6 AEG_LLM_CALL_BUDGET=0 uv run python benchmarks/judge_agreement.py --concurrency 6` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 178.1 |
+| Judge position bias (each pair asked in both orders) | the two orders disagreed on **3.7 %** of pairs (11; counted as ties) | `AEG_CLAUDE_MAX_PARALLEL=6 AEG_LLM_CALL_BUDGET=0 uv run python benchmarks/judge_agreement.py --concurrency 6` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 178.1 |
+| For reference: two MT-Bench human experts on the same pair (whole source, turn 1) | agree 64.1 % (A / B / tie); without ties 82.0 % | `uv run python benchmarks/data/fetch_mtbench.py --n 300 --seed 20261206` | n/a (computed from the dataset) |
+| Regression scenario (github-runner, scripted) | **7.8 s** end to end; 9 steps; gate exit codes: regression 1, regression case 1, after fix 0; every step exited as expected | `aeg scenario run --workdir /home/runner/work/_temp/aeg-scenario --results /home/runner/work/_temp/scenario-ci.json` | x86_64, 2 CPUs, Linux-7.0.0-1020-azure-x86_64-with-glibc2.43, Python 3.12.16 |
+| Regression scenario (live, claude-opus-5-5) | **574.1 s** end to end; 9 steps; gate exit codes: regression 1, regression case 0, after fix 0; regression caught: **no** (exit 0, expected 1): the model kept to the 30-day refund policy on the production request and on the v2 re-run, so there was no regression for the new case to catch | `aeg scenario run --live --concurrency 6 --workdir .aeg/scenario-live --results benchmarks/results/scenario-live.json` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 161.8 |
+| Regression scenario (scripted) | **43.7 s** end to end; 9 steps; gate exit codes: regression 1, regression case 1, after fix 0; every step exited as expected | `aeg scenario run --workdir .aeg/scenario-scripted --results benchmarks/results/scenario-scripted.json` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 92.0 |
+
+Each row states the scale it was measured at. Methodology, full tables and full-size commands: [`docs/benchmarks.md`](docs/benchmarks.md).
+<!-- BENCHMARKS:END -->
 
 ## Design decisions
 
@@ -118,30 +210,40 @@ required**. The test suite replaces it with a scripted fake.
   reads tool calls from the spans the agent already emits instead of asking
   every agent to return a custom result object.
 - **The gate compares against a baseline, not just absolute thresholds.** LLM
-  metrics are noisy; "faithfulness may not drop more than 5 points versus
-  main" is a better release rule than a fixed number nobody can justify.
+  metrics are noisy; "the judge score may not drop more than 0.1 versus main"
+  is a better release rule than a fixed number nobody can justify.
+- **Tracing never takes the application down.** Export runs off the hot path,
+  retries with backoff, drops (and counts) instead of blocking, and swallows
+  exporter errors.
 - **Headless Claude Code as the default LLM provider.** No keys in `.env`, no
   key in CI. Calls are locked down: no tools, no MCP servers, no hooks, no
   saved session.
 - **Offline test suite.** Every test mocks the network and the model, so CI
   needs no secrets.
 
-More, with the reasoning, in [`docs/decisions.md`](docs/decisions.md) (target).
+More, with the reasoning, in [`docs/decisions.md`](docs/decisions.md).
 
 ## Roadmap
 
-- [ ] Tracing contract, SDK, SQLite/JSONL + OTLP exporters
-- [ ] MCP client/server context propagation
-- [ ] Trace viewer: CLI tree + web page
-- [ ] Datasets, scorers, runner, reports
-- [ ] Release gate + example GitHub Action
-- [ ] Fix loop: trace → regression case → fix proposal
-- [ ] Demo agent + scripted regression scenario
-- [ ] Measured numbers (tracing overhead, runner throughput, judge agreement)
-- Later: online sampling of production traces into evals, judge calibration
-  reports, flaky-case detection across repeated runs, cost/latency budgets as
-  gate metrics.
+- [x] Tracing contract, SDK, SQLite/JSONL + OTLP exporters
+- [x] MCP client/server context propagation
+- [x] Trace viewer: CLI tree + web page (API-key auth, Docker image)
+- [x] Datasets, scorers, runner, reports, pairwise A/B
+- [x] Release gate + reusable GitHub Action
+- [x] Fix loop: trace → regression case → fix proposal
+- [x] Reference agent + regression scenario (offline in CI, live via `claude -p`)
+- [x] Measured numbers: tracing overhead, runner throughput, store
+      concurrency, judge-human agreement, scenario timings
+- [ ] First PyPI release
+- Next (see [`ROADMAP.md`](ROADMAP.md)): online sampling of production traces
+  into evals, flaky-case detection across repeated runs, judge calibration
+  over time, cost/latency budgets in the PR comment, an OTLP receiver.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md).
+Changes are listed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 
-MIT (target: `LICENSE` file lands with the first code commit).
+[MIT](LICENSE)
