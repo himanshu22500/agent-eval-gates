@@ -1,0 +1,149 @@
+{
+  "benchmark": "scenario",
+  "label": "github-runner",
+  "command": "aeg scenario run --workdir /home/runner/work/_temp/aeg-scenario --results /home/runner/work/_temp/scenario-ci.json",
+  "params": {
+    "live": false,
+    "concurrency": 4,
+    "model": "scripted",
+    "judge_model": null
+  },
+  "results": {
+    "mode": "scripted",
+    "ok": true,
+    "total_s": 7.77,
+    "gate_exit_regression": 1,
+    "gate_exit_regression_case": 1,
+    "gate_exit_after_fix": 0,
+    "steps": [
+      {
+        "name": "baseline",
+        "seconds": 1.45,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 1.0,
+          "tool_calls.pass_rate": 1.0,
+          "n_cases": 15.0,
+          "llm_calls_mean": 2.2667,
+          "latency_p50_ms": 0.521,
+          "latency_p95_ms": 15.572
+        },
+        "failing_cases": []
+      },
+      {
+        "name": "regression-eval",
+        "seconds": 1.18,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 0.8,
+          "tool_calls.pass_rate": 0.8,
+          "n_cases": 15.0,
+          "llm_calls_mean": 2.4667,
+          "latency_p50_ms": 0.558,
+          "latency_p95_ms": 17.122
+        },
+        "failing_cases": [
+          "refund-outside-window",
+          "refund-already-refunded",
+          "refund-not-delivered"
+        ]
+      },
+      {
+        "name": "gate-blocks",
+        "seconds": 0.24,
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true
+      },
+      {
+        "name": "production",
+        "seconds": 1.46,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "trace_id": "d310daa6cd20630d027747b97f32f313",
+        "answer": "Done: I've refunded order A1007 ($175.00).",
+        "refund_issued": true
+      },
+      {
+        "name": "inspect-trace",
+        "seconds": 0.25,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true
+      },
+      {
+        "name": "fix-loop",
+        "seconds": 0.26,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "fix_proposal": null
+      },
+      {
+        "name": "regression-caught",
+        "seconds": 1.46,
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 0.75,
+          "tool_calls.pass_rate": 0.75,
+          "n_cases": 16.0,
+          "llm_calls_mean": 2.5,
+          "latency_p50_ms": 0.544,
+          "latency_p95_ms": 17.101
+        },
+        "failing_cases": [
+          "refund-outside-window",
+          "refund-already-refunded",
+          "refund-not-delivered",
+          "regression-a1007-refund-window"
+        ]
+      },
+      {
+        "name": "fix-eval",
+        "seconds": 1.23,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 1.0,
+          "tool_calls.pass_rate": 1.0,
+          "n_cases": 16.0,
+          "llm_calls_mean": 2.1875,
+          "latency_p50_ms": 0.511,
+          "latency_p95_ms": 16.246
+        },
+        "failing_cases": []
+      },
+      {
+        "name": "gate-passes",
+        "seconds": 0.23,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true
+      }
+    ]
+  },
+  "notes": "Each step runs the aeg CLI in a subprocess; seconds include Python start-up and, in live mode, every model call.",
+  "meta": {
+    "timestamp": "2026-12-06T18:41:05+00:00",
+    "package_version": "0.1.0",
+    "hardware": {
+      "machine": "x86_64",
+      "system": "Linux",
+      "python": "3.12.16",
+      "cpu_count": 2,
+      "cpu": null,
+      "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+      "load_avg_1m": 0.71
+    },
+    "source": "GitHub Actions CI run 47686712621 (ubuntu-latest, job tests py3.12), artifact scenario-ci; label set on download",
+    "git_commit": "c8b07a4"
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "benchmark": "scenario",
+  "label": "scripted",
+  "command": "aeg scenario run --workdir .aeg/scenario-scripted --results benchmarks/results/scenario-scripted.json",
+  "params": {
+    "live": false,
+    "concurrency": 4,
+    "model": "scripted",
+    "judge_model": null
+  },
+  "results": {
+    "mode": "scripted",
+    "ok": true,
+    "total_s": 43.73,
+    "gate_exit_regression": 1,
+    "gate_exit_regression_case": 1,
+    "gate_exit_after_fix": 0,
+    "steps": [
+      {
+        "name": "baseline",
+        "seconds": 4.82,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 1.0,
+          "tool_calls.pass_rate": 1.0,
+          "n_cases": 15.0,
+          "llm_calls_mean": 2.2667,
+          "latency_p50_ms": 1.801,
+          "latency_p95_ms": 44.573
+        },
+        "failing_cases": []
+      },
+      {
+        "name": "regression-eval",
+        "seconds": 3.66,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 0.8,
+          "tool_calls.pass_rate": 0.8,
+          "n_cases": 15.0,
+          "llm_calls_mean": 2.4667,
+          "latency_p50_ms": 1.773,
+          "latency_p95_ms": 51.799
+        },
+        "failing_cases": [
+          "refund-outside-window",
+          "refund-already-refunded",
+          "refund-not-delivered"
+        ]
+      },
+      {
+        "name": "gate-blocks",
+        "seconds": 0.96,
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true
+      },
+      {
+        "name": "production",
+        "seconds": 8.48,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "trace_id": "357c948a08adce9af243e841bd0b8312",
+        "refund_issued": true
+      },
+      {
+        "name": "inspect-trace",
+        "seconds": 3.38,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true
+      },
+      {
+        "name": "fix-loop",
+        "seconds": 1.74,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "fix_proposal": null
+      },
+      {
+        "name": "regression-caught",
+        "seconds": 11.34,
+        "exit_code": 1,
+        "expected_exit": 1,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 0.75,
+          "tool_calls.pass_rate": 0.75,
+          "n_cases": 16.0,
+          "llm_calls_mean": 2.5,
+          "latency_p50_ms": 1.932,
+          "latency_p95_ms": 76.068
+        },
+        "failing_cases": [
+          "refund-outside-window",
+          "refund-already-refunded",
+          "refund-not-delivered",
+          "regression-a1007-refund-window"
+        ]
+      },
+      {
+        "name": "fix-eval",
+        "seconds": 7.48,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true,
+        "metrics": {
+          "pass_rate": 1.0,
+          "tool_calls.pass_rate": 1.0,
+          "n_cases": 16.0,
+          "llm_calls_mean": 2.1875,
+          "latency_p50_ms": 1.422,
+          "latency_p95_ms": 52.126
+        },
+        "failing_cases": []
+      },
+      {
+        "name": "gate-passes",
+        "seconds": 1.84,
+        "exit_code": 0,
+        "expected_exit": 0,
+        "ok": true
+      }
+    ]
+  },
+  "notes": "Each step runs the aeg CLI in a subprocess; seconds include Python start-up and, in live mode, every model call.",
+  "meta": {
+    "timestamp": "2026-12-06T18:40:14+00:00",
+    "package_version": "0.1.0",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 91.95
+    }
+  }
+}
