@@ -133,6 +133,77 @@ def test_eval_run_end_to_end(project):
     store.close()
 
 
+FLAKY_AGENT = """\
+CALLS = {}
+
+
+def support(question):
+    order_id = question["order_id"]
+    CALLS[order_id] = CALLS.get(order_id, 0) + 1
+    # A1 fails every second attempt; B2 never ships.
+    if order_id == "A1" and CALLS[order_id] % 2 == 0:
+        return "Order A1 is lost."
+    return "Order A1 is shipped." if order_id == "A1" else "Order B2 is pending."
+"""
+
+
+def test_eval_run_with_repeats(project):
+    (project / "cli_flaky_agent.py").write_text(FLAKY_AGENT)
+    data = {
+        "name": "support",
+        "cases": [
+            {
+                "id": c["id"],
+                "input": c["input"],
+                "expected": {"output_contains": ["shipped"]},
+            }
+            for c in DATASET["cases"]
+        ],
+    }
+    (project / "flaky.yaml").write_text(yaml.safe_dump(data))
+    result = invoke(
+        "eval",
+        "run",
+        "-d",
+        "flaky.yaml",
+        "-a",
+        "cli_flaky_agent:support",
+        "--no-judge",
+        "--store",
+        "",
+        "--repeats",
+        "4",
+        "-c",
+        "1",
+    )
+    assert result.exit_code == 0, result.output
+    report = RunReport.load(project / "runs" / "report.json")
+    assert report.repeats == 4
+    a1, b2 = report.cases
+    assert (a1.n_attempts, a1.passes, b2.passes) == (4, 2, 0)
+    assert report.metrics["pass_rate"] == 0.25
+    assert report.metrics["pass_at_k"] == 0.5 and report.metrics["pass_all_k"] == 0.0
+    out = result.output
+    assert "2 cases x 4 attempts, pass rate 25.0 % of attempts" in out
+    assert "pass@4 50.0 %, pass^4 0.0 %" in out
+    assert "(0 passed every attempt, 1 intermittent, 1 failed every attempt)" in out
+    assert "2/4" in out and "0/4" in out
+    markdown = (project / "runs" / "report.md").read_text()
+    assert "## Intermittent cases (1)" in markdown
+
+    zero = invoke(
+        "eval",
+        "run",
+        "-d",
+        "flaky.yaml",
+        "-a",
+        "cli_flaky_agent:support",
+        "--repeats",
+        "0",
+    )
+    assert zero.exit_code == 2
+
+
 def test_eval_run_enters_an_async_context_manager(project):
     result = invoke(
         "eval",

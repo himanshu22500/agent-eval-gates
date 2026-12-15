@@ -482,3 +482,42 @@ async def test_markdown_report():
     assert f"trace `{bad.run.trace_id}`" in text
     assert "- **contains** (0.00): missing: 'shipped'" in text
     assert "- **no_error** (0.00): ValueError: nope" in text
+
+
+async def test_markdown_report_with_repeats():
+    calls = {"flaky": 0}
+
+    async def answer(value):
+        if value == "flaky":
+            calls["flaky"] += 1
+            return "pending" if calls["flaky"] % 3 == 0 else "shipped"
+        return value
+
+    cases = [
+        Case(id="ok", input="shipped", expected=Expected(output_contains=["shipped"])),
+        Case(id="flaky", input="flaky", expected=Expected(output_contains=["shipped"])),
+        Case(id="bad", input="pending", expected=Expected(output_contains=["shipped"])),
+    ]
+    report = await EvalRunner(default_scorers(), repeats=3).run(
+        dataset(*cases), answer, agent_name="support", agent_version="v3"
+    )
+    text = to_markdown(report)
+    assert text == to_markdown(report)
+    assert (
+        "| Cases | 3, 3 attempts each (1 passed every attempt, 1 intermittent, "
+        "1 failed every attempt) |"
+    ) in text
+    assert "| Pass rate | **55.6 %** of attempts |" in text  # 5 of 9
+    assert "| pass@3 / pass^3 | 66.7 % / 33.3 % |" in text
+    assert "| `pass_at_k` | 66.7 % |" in text
+    assert "| Scorer | Attempts | Passed | Pass rate | Mean |" in text
+    assert "| `contains` | 9 | 5 | 55.6 % | 0.556 |" in text
+    assert "## Intermittent cases (1)" in text
+    assert "| `flaky` | 2/3 |" in text and "| contains |" in text
+    assert "## Failing cases (2)" in text
+    assert "- passed 2 of 3 attempts, trace `" in text
+    assert "- passed 0 of 3 attempts, trace `" in text
+    flaky = report.case("flaky")
+    # The failing attempt's trace is the one shown.
+    assert f"trace `{flaky.run.trace_id}`" in text
+    assert flaky.run.output == "pending"

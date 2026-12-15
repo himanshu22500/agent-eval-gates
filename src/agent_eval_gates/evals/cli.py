@@ -27,7 +27,14 @@ from agent_eval_gates.evals.cache import KVCache
 from agent_eval_gates.evals.models import Dataset, RunReport
 from agent_eval_gates.evals.pairwise import PairwiseJudge, compare_reports
 from agent_eval_gates.evals.pairwise import to_markdown as pairwise_markdown
-from agent_eval_gates.evals.report import agent_label, scorer_rows, to_markdown
+from agent_eval_gates.evals.report import (
+    agent_label,
+    attempts_per_case,
+    failed_check_names,
+    repeat_counts,
+    scorer_rows,
+    to_markdown,
+)
 from agent_eval_gates.evals.runner import (
     EvalRunner,
     agent_version_of,
@@ -79,22 +86,39 @@ def _provider(model: str) -> Any:
         _usage_error(f"judge model: {exc}")
 
 
+def _headline(report: RunReport) -> str:
+    n = len(report.cases)
+    k = attempts_per_case(report)
+    passed = sum(c.passed for c in report.cases)
+    colour = "green" if passed == n else "yellow" if passed else "red"
+    if k == 1:
+        rate = passed / n * 100 if n else 0.0
+        return f"[{colour}]{passed}/{n} passed ({rate:.1f} %)[/{colour}]"
+    metrics = report.metrics
+    every, some, none = repeat_counts(report)
+    return (
+        f"{n} cases x {k} attempts, [{colour}]pass rate "
+        f"{metrics.get('pass_rate', 0.0) * 100:.1f} % of attempts[/{colour}], "
+        f"pass@{k} {metrics.get('pass_at_k', 0.0) * 100:.1f} %, "
+        f"pass^{k} {metrics.get('pass_all_k', 0.0) * 100:.1f} % "
+        f"({every} passed every attempt, {some} intermittent, "
+        f"{none} failed every attempt)"
+    )
+
+
 def _print_summary(report: RunReport, paths: list[Path]) -> None:
     out = _out()
-    n = len(report.cases)
-    passed = sum(c.passed for c in report.cases)
-    rate = passed / n * 100 if n else 0.0
-    colour = "green" if passed == n else "yellow" if passed else "red"
+    repeated = attempts_per_case(report) > 1
     out.print(
         f"[bold]{escape(agent_label(report))}[/bold] on "
-        f"[bold]{escape(report.dataset)}[/bold]: "
-        f"[{colour}]{passed}/{n} passed ({rate:.1f} %)[/{colour}] "
+        f"[bold]{escape(report.dataset)}[/bold]: {_headline(report)} "
         f"in {report.duration_s:.2f} s, run [cyan]{escape(report.run_id)}[/cyan]"
     )
     rows = scorer_rows(report)
     if rows:
         table = Table(title="Scorers", title_justify="left")
-        for column in ("scorer", "cases", "passed", "pass rate", "mean"):
+        unit = "attempts" if repeated else "cases"
+        for column in ("scorer", unit, "passed", "pass rate", "mean"):
             table.add_column(column, justify="left" if column == "scorer" else "right")
         for name, scored, ok, mean in rows:
             table.add_row(
@@ -105,6 +129,8 @@ def _print_summary(report: RunReport, paths: list[Path]) -> None:
     if failing:
         table = Table(title=f"Failing cases ({len(failing)})", title_justify="left")
         table.add_column("case")
+        if repeated:
+            table.add_column("passed", justify="right")
         table.add_column("failed checks")
         table.add_column("trace", no_wrap=True)
         for case in failing[:MAX_FAILING_SHOWN]:
@@ -112,9 +138,14 @@ def _print_summary(report: RunReport, paths: list[Path]) -> None:
                 f"{s.name}: {s.detail}" if s.detail else s.name
                 for s in case.failed_scores
             )
-            table.add_row(
-                escape(case.case_id), escape(checks), escape(case.run.trace_id or "-")
-            )
+            if repeated:
+                # The shown attempt's details, then every scorer that failed.
+                checks = checks or ", ".join(failed_check_names(case))
+            cells = [escape(case.case_id)]
+            if repeated:
+                cells.append(f"{case.passes}/{case.n_attempts}")
+            cells += [escape(checks), escape(case.run.trace_id or "-")]
+            table.add_row(*cells)
         out.print(table)
         if len(failing) > MAX_FAILING_SHOWN:
             out.print(f"... and {len(failing) - MAX_FAILING_SHOWN} more in the report.")
@@ -181,6 +212,16 @@ def run_command(
     timeout: Annotated[
         float | None, typer.Option(help="Per-case agent timeout, in seconds.")
     ] = None,
+    repeats: Annotated[
+        int,
+        typer.Option(
+            "--repeats",
+            min=1,
+            help="Run every case N times to measure flakiness: the report keeps "
+            "every attempt, pass counts, pass@k and pass^k, and the gate can "
+            "then tell flaky cases from regressions.",
+        ),
+    ] = 1,
 ) -> None:
     """Run every case of a dataset against an agent; write JSON + Markdown."""
     settings = get_settings()
@@ -207,6 +248,7 @@ def run_command(
         concurrency=concurrency or settings.concurrency,
         cache=kv,
         timeout_s=timeout,
+        repeats=repeats,
     )
 
     async def run(entered: Any) -> RunReport:
