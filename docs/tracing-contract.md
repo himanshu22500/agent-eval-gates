@@ -55,7 +55,7 @@ call a model).
 | `MCP send {method} [{name}]` | CLIENT | mcp SDK (`JSONRPCDispatcher`) | `mcp.method.name`, `jsonrpc.request.id` | on a JSON-RPC error: `error.type`, `rpc.response.status_code` |
 | `{method} [{name}]` | SERVER | mcp SDK (`OpenTelemetryMiddleware`, on by default in mcp 2.x) | `mcp.method.name`, `mcp.protocol.version` | `jsonrpc.request.id` (requests); for `tools/call`: `gen_ai.operation.name=execute_tool`, `gen_ai.tool.name`; on failure: `error.type` |
 | `execute_tool {tool}` (MCP server) | INTERNAL | `tracing.mcp.ToolTracingMiddleware` (`instrument_server`, `serve_stdio`) | as local, but `aeg.tool.transport=mcp`; plus `aeg.mcp.side=server`, `mcp.method.name=tools/call` | `aeg.mcp.server.name`, `jsonrpc.request.id` |
-| `eval case {case_id}` | INTERNAL | the eval runner | `aeg.eval.run_id`, `aeg.eval.case_id`, `aeg.eval.dataset` | `aeg.eval.passed` (once scored), `aeg.eval.cached`; content: `aeg.input`; one `gen_ai.evaluation.result` event per score |
+| `eval case {case_id}` | INTERNAL | the eval runner | `aeg.eval.run_id`, `aeg.eval.case_id`, `aeg.eval.dataset` | `aeg.eval.passed` (once scored), `aeg.eval.cached`, `aeg.eval.attempt` (with `--repeats`); content: `aeg.input`; one `gen_ai.evaluation.result` event per score |
 
 Status: a span is `ERROR` when its operation failed (section 6); otherwise
 `UNSET`. Status messages are cut to 500 characters.
@@ -134,6 +134,7 @@ blocks written as `[type]` (for example `[image]`).
 | `aeg.eval.dataset` | `AEG_EVAL_DATASET` | `eval case` | string | `support-v1` |
 | `aeg.eval.passed` | `AEG_EVAL_PASSED` | `eval case` | bool | `true` |
 | `aeg.eval.cached` | `AEG_EVAL_CACHED` | `eval case`, when the agent run came from the cache | bool | `true` |
+| `aeg.eval.attempt` | `AEG_EVAL_ATTEMPT` | `eval case`, when each case runs more than once (`aeg eval run --repeats N`); one trace per attempt | int, 1-based | `3` |
 
 The MCP server name defaults to the name the server reports at
 initialization (client side) or the server's own name (server side); both

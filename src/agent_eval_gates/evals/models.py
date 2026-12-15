@@ -16,8 +16,16 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+)
 
+from agent_eval_gates.evals.stats import mean_variance, pass_all_k, pass_at_k
 from agent_eval_gates.tracing.tree import ToolCall
 
 
@@ -197,15 +205,151 @@ class AgentRun(BaseModel):
         return json.dumps(self.output, ensure_ascii=False, default=str)
 
 
-class CaseResult(BaseModel):
-    case_id: str
+class Attempt(BaseModel):
+    """One run of a case and its scores. ``--repeats N`` gives a case N."""
+
     run: AgentRun
     scores: list[Score] = Field(default_factory=list)
 
     @property
     def passed(self) -> bool:
-        """Every score passed and the run did not error (the gate's rule too)."""
+        """Every score passed and the run did not error."""
         return self.run.error is None and all(s.passed for s in self.scores)
+
+
+class Spread(BaseModel):
+    """Mean and sample variance of one per-case metric across attempts."""
+
+    mean: float
+    variance: float
+
+
+class RepeatStats(BaseModel):
+    """A repeated case in numbers.
+
+    ``pass_at_k`` and ``pass_all_k`` are for ``k = attempts``: 1 when some
+    (every) attempt passed, else 0. ``metrics`` holds the spread of
+    ``latency_ms``, ``llm_calls``, ``tool_calls``, ``input_tokens``,
+    ``output_tokens`` and, per scorer, ``<scorer>.value``.
+    """
+
+    attempts: int
+    passes: int
+    pass_at_k: float
+    pass_all_k: float
+    metrics: dict[str, Spread] = Field(default_factory=dict)
+
+
+def _attempt_values(attempt: Attempt) -> dict[str, float]:
+    run = attempt.run
+    values = {
+        "latency_ms": run.latency_ms,
+        "llm_calls": float(run.llm_calls),
+        "tool_calls": float(len(run.tool_calls)),
+        "input_tokens": float(run.input_tokens),
+        "output_tokens": float(run.output_tokens),
+    }
+    for score in attempt.scores:
+        values[f"{score.name}.value"] = score.value
+    return values
+
+
+def repeat_stats(attempts: list[Attempt]) -> RepeatStats:
+    """Pass counts and the spread of every per-case metric over ``attempts``."""
+    n = len(attempts)
+    passes = sum(a.passed for a in attempts)
+    series: dict[str, list[float]] = {}
+    for attempt in attempts:
+        for name, value in _attempt_values(attempt).items():
+            series.setdefault(name, []).append(value)
+    metrics = {}
+    for name, values in series.items():
+        mean, variance = mean_variance(values)
+        metrics[name] = Spread(mean=round(mean, 6), variance=round(variance, 6))
+    return RepeatStats(
+        attempts=n,
+        passes=passes,
+        pass_at_k=pass_at_k(n, passes, n),
+        pass_all_k=pass_all_k(n, passes, n),
+        metrics=metrics,
+    )
+
+
+class CaseResult(BaseModel):
+    """One case of a run.
+
+    A single run (the default) is ``run`` and ``scores``. With repeats,
+    ``attempts`` holds every attempt in order and ``stats`` sums them up;
+    ``run`` and ``scores`` are then the first failing attempt (else the
+    first), so readers that know only one run, and the trace id the gate
+    prints, point at a failure. A single run's JSON has neither field, so it
+    is byte for byte what earlier releases wrote.
+    """
+
+    case_id: str
+    run: AgentRun
+    scores: list[Score] = Field(default_factory=list)
+    attempts: list[Attempt] = Field(default_factory=list)
+    stats: RepeatStats | None = None
+
+    @model_serializer(mode="wrap")
+    def _single_run_format(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if not self.attempts:
+            data.pop("attempts", None)
+        if self.stats is None:
+            data.pop("stats", None)
+        return data
+
+    @classmethod
+    def from_attempts(cls, case_id: str, attempts: list[Attempt]) -> CaseResult:
+        """One attempt gives today's single-run result; more give repeats."""
+        if not attempts:
+            raise ValueError(f"case {case_id!r} has no attempts")
+        if len(attempts) == 1:
+            (only,) = attempts
+            return cls(case_id=case_id, run=only.run, scores=only.scores)
+        shown = next((a for a in attempts if not a.passed), attempts[0])
+        return cls(
+            case_id=case_id,
+            run=shown.run,
+            scores=shown.scores,
+            attempts=attempts,
+            stats=repeat_stats(attempts),
+        )
+
+    @property
+    def passed(self) -> bool:
+        """Every score passed and the run did not error, on every attempt.
+
+        This is the gate's rule too. For a single run it is that run.
+        """
+        if self.attempts:
+            return all(a.passed for a in self.attempts)
+        return self.run.error is None and all(s.passed for s in self.scores)
+
+    @property
+    def all_attempts(self) -> list[Attempt]:
+        """Every attempt; a single run is one."""
+        return self.attempts or [Attempt(run=self.run, scores=self.scores)]
+
+    @property
+    def n_attempts(self) -> int:
+        return len(self.attempts) or 1
+
+    @property
+    def passes(self) -> int:
+        """How many attempts passed."""
+        if self.attempts:
+            return sum(a.passed for a in self.attempts)
+        return int(self.passed)
+
+    @property
+    def intermittent(self) -> bool:
+        """Passed on some attempts and failed on others."""
+        return 0 < self.passes < self.n_attempts
 
     @property
     def failed_scores(self) -> list[Score]:
@@ -227,30 +371,47 @@ def compute_metrics(cases: list[CaseResult]) -> dict[str, float]:
     ``latency_p95_ms``, ``llm_calls_mean``, ``tool_calls_mean``,
     ``input_tokens_mean``, ``output_tokens_mean``, and for each scorer
     ``<scorer>.pass_rate`` and ``<scorer>.mean`` over the cases it applied to.
+
+    Every metric but ``n_cases`` is taken over attempts, so ``pass_rate`` is
+    the share of attempts that passed: with one attempt per case that is the
+    share of cases, and with repeats it estimates the same per-attempt
+    probability, so runs with different repeat counts stay comparable. When
+    cases were repeated, ``pass_at_k`` and ``pass_all_k`` are added: the mean
+    over cases of pass@k and pass^k, ``k`` being the smallest attempt count.
     """
     n = len(cases)
     metrics: dict[str, float] = {"n_cases": float(n)}
     if not n:
         return metrics
-    latencies = [c.run.latency_ms for c in cases]
+    attempts = [a for c in cases for a in c.all_attempts]
+    m = len(attempts)
+    latencies = [a.run.latency_ms for a in attempts]
     metrics.update(
-        pass_rate=sum(c.passed for c in cases) / n,
-        error_rate=sum(c.run.error is not None for c in cases) / n,
+        pass_rate=sum(a.passed for a in attempts) / m,
+        error_rate=sum(a.run.error is not None for a in attempts) / m,
         latency_p50_ms=_percentile(latencies, 50),
         latency_p95_ms=_percentile(latencies, 95),
-        llm_calls_mean=sum(c.run.llm_calls for c in cases) / n,
-        tool_calls_mean=sum(len(c.run.tool_calls) for c in cases) / n,
-        input_tokens_mean=sum(c.run.input_tokens for c in cases) / n,
-        output_tokens_mean=sum(c.run.output_tokens for c in cases) / n,
+        llm_calls_mean=sum(a.run.llm_calls for a in attempts) / m,
+        tool_calls_mean=sum(len(a.run.tool_calls) for a in attempts) / m,
+        input_tokens_mean=sum(a.run.input_tokens for a in attempts) / m,
+        output_tokens_mean=sum(a.run.output_tokens for a in attempts) / m,
     )
     by_scorer: dict[str, list[Score]] = {}
-    for case in cases:
-        for score in case.scores:
+    for attempt in attempts:
+        for score in attempt.scores:
             by_scorer.setdefault(score.name, []).append(score)
     for name, scores in sorted(by_scorer.items()):
         metrics[f"{name}.pass_rate"] = sum(s.passed for s in scores) / len(scores)
         metrics[f"{name}.mean"] = sum(s.value for s in scores) / len(scores)
-    return {k: round(v, 6) for k, v in metrics.items()}
+    if m > n:
+        k = min(c.n_attempts for c in cases)
+        metrics["pass_at_k"] = (
+            sum(pass_at_k(c.n_attempts, c.passes, k) for c in cases) / n
+        )
+        metrics["pass_all_k"] = (
+            sum(pass_all_k(c.n_attempts, c.passes, k) for c in cases) / n
+        )
+    return {name: round(value, 6) for name, value in metrics.items()}
 
 
 class RunReport(BaseModel):
@@ -264,10 +425,21 @@ class RunReport(BaseModel):
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     duration_s: float = 0.0
     concurrency: int = 1
+    # Attempts per case (`aeg eval run --repeats`); left out of the JSON when 1.
+    repeats: int = Field(default=1, ge=1)
     metrics: dict[str, float] = Field(default_factory=dict)
     cases: list[CaseResult] = Field(default_factory=list)
 
     _version = field_validator("schema_version")(_check_schema_version)
+
+    @model_serializer(mode="wrap")
+    def _single_run_format(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.repeats == 1:
+            data.pop("repeats", None)
+        return data
 
     def case(self, case_id: str) -> CaseResult | None:
         return next((c for c in self.cases if c.case_id == case_id), None)

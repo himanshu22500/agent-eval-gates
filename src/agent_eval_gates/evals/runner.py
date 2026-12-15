@@ -10,9 +10,13 @@ Scoring happens inside the same root span, so judge calls appear in the
 case's trace next to what they judged, and each score is recorded on the root
 span as a ``gen_ai.evaluation.result`` event.
 
-Throughput: a fixed pool of ``concurrency`` workers pulls cases from one
-iterator (no task per case), sync agents run on a thread pool sized to the
-concurrency, and per-case work is O(1) apart from the agent and its spans.
+With ``repeats`` above 1 every case runs that many times, each attempt in
+its own trace (tagged ``aeg.eval.attempt``), and the report records every
+attempt with its pass count and spread (see ``CaseResult``).
+
+Throughput: a fixed pool of ``concurrency`` workers pulls attempts from one
+iterator (no task per attempt), sync agents run on a thread pool sized to the
+concurrency, and per-attempt work is O(1) apart from the agent and its spans.
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ from pydantic import BaseModel
 from agent_eval_gates.evals.cache import KVCache, cache_key
 from agent_eval_gates.evals.models import (
     AgentRun,
+    Attempt,
     Case,
     CaseResult,
     Dataset,
@@ -117,6 +122,7 @@ class _RunContext:
     tracer: Tracer
     collector: SpanCollector
     use_cache: bool
+    repeats: int
 
 
 class EvalRunner:
@@ -132,6 +138,12 @@ class EvalRunner:
     the same ``(agent_name, agent_version, input)``: bumping the version is
     how a changed agent invalidates it. Runs that errored aren't cached, so a
     flaky timeout is retried next time. Cached runs are still scored.
+
+    ``repeats`` runs every case that many times. Attempts go round the
+    dataset (every case once, then every case again), so one case's attempts
+    are spread over the run instead of bunched together. With a cache, each
+    attempt has its own key (the first keeps the single-run key), so a cached
+    attempt is never reused as another attempt of the same run.
     """
 
     def __init__(
@@ -141,13 +153,17 @@ class EvalRunner:
         concurrency: int = 4,
         cache: KVCache | None = None,
         timeout_s: float | None = None,
+        repeats: int = 1,
     ) -> None:
         if concurrency < 1:
             raise ValueError("concurrency must be at least 1")
+        if repeats < 1:
+            raise ValueError("repeats must be at least 1")
         self.scorers = list(scorers)
         self.concurrency = concurrency
         self.cache = cache
         self.timeout_s = timeout_s
+        self.repeats = repeats
 
     async def run(
         self,
@@ -163,7 +179,8 @@ class EvalRunner:
         started_at = datetime.now(UTC)
         started = time.perf_counter()
         cases = dataset.cases
-        workers = min(self.concurrency, len(cases))
+        repeats = self.repeats
+        workers = min(self.concurrency, len(cases) * repeats)
         is_async = _is_async_callable(agent)
         # The collector attaches itself to the SDK provider (creating one if
         # the app hasn't), so it must exist before the first span starts.
@@ -184,14 +201,21 @@ class EvalRunner:
             tracer=get_tracer(),
             collector=span_collector,
             use_cache=self.cache is not None and bool(agent_version),
+            repeats=repeats,
         )
-        results: list[CaseResult | None] = [None] * len(cases)
-        pending = iter(enumerate(cases))
+        slots: list[list[Attempt | None]] = [[None] * repeats for _ in cases]
+        # Round the dataset once per attempt, so a case's repeats are spread
+        # over the run rather than all in flight at once.
+        pending = (
+            (index, attempt, case)
+            for attempt in range(repeats)
+            for index, case in enumerate(cases)
+        )
 
         async def worker() -> None:
-            # One shared iterator: each worker takes the next case when free.
-            for index, case in pending:
-                results[index] = await self._run_case(case, context)
+            # One shared iterator: each worker takes the next attempt when free.
+            for index, attempt, case in pending:
+                slots[index][attempt] = await self._run_case(case, context, attempt)
 
         tasks = [asyncio.create_task(worker()) for _ in range(workers)]
         try:
@@ -206,7 +230,11 @@ class EvalRunner:
                 # Don't wait for timed-out threads; they can't be stopped.
                 executor.shutdown(wait=False, cancel_futures=True)
 
-        done = [r for r in results if r is not None]
+        done = []
+        for case, attempts in zip(cases, slots, strict=True):
+            finished = [a for a in attempts if a is not None]
+            if finished:
+                done.append(CaseResult.from_attempts(case.id, finished))
         return RunReport(
             run_id=run_id,
             dataset=dataset.name,
@@ -215,18 +243,23 @@ class EvalRunner:
             started_at=started_at,
             duration_s=round(time.perf_counter() - started, 6),
             concurrency=self.concurrency,
+            repeats=repeats,
             metrics=compute_metrics(done),
             cases=done,
         )
 
     # --- one case ------------------------------------------------------------ #
 
-    async def _run_case(self, case: Case, ctx: _RunContext) -> CaseResult:
+    async def _run_case(
+        self, case: Case, ctx: _RunContext, attempt: int = 0
+    ) -> Attempt:
         attributes: dict[str, Any] = {
             C.AEG_EVAL_RUN_ID: ctx.run_id,
             C.AEG_EVAL_CASE_ID: case.id,
             C.AEG_EVAL_DATASET: ctx.dataset,
         }
+        if ctx.repeats > 1:
+            attributes[C.AEG_EVAL_ATTEMPT] = attempt + 1
         if CONFIG.capture_content:
             attributes[C.AEG_INPUT] = _json_text(case.input)
         with ctx.tracer.start_as_current_span(
@@ -236,8 +269,15 @@ class EvalRunner:
             record_exception=False,
             set_status_on_exception=False,
         ) as span:
+            # Attempt 0 keeps the single-run key, so a cache written without
+            # repeats still serves the first attempt.
             key = (
-                cache_key(ctx.agent_name, ctx.agent_version, case.input)
+                cache_key(
+                    ctx.agent_name,
+                    ctx.agent_version,
+                    case.input,
+                    *((attempt,) if attempt else ()),
+                )
                 if ctx.use_cache
                 else None
             )
@@ -273,7 +313,7 @@ class EvalRunner:
             span.set_attribute(C.AEG_EVAL_PASSED, all(s.passed for s in scores))
             if run.error:
                 span.set_status(Status(StatusCode.ERROR, run.error[:500]))
-        return CaseResult(case_id=case.id, run=run, scores=scores)
+        return Attempt(run=run, scores=scores)
 
     async def _call_agent(self, case: Case, ctx: _RunContext, span: Span) -> AgentRun:
         trace_id = format_trace_id(span.get_span_context().trace_id)

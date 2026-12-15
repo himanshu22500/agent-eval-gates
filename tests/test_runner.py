@@ -324,6 +324,76 @@ async def test_many_cases_at_high_concurrency():
     assert len({c.run.trace_id for c in report.cases}) == 2000
 
 
+async def test_repeats_run_every_case_n_times(spans):
+    calls = {"steady": 0, "flaky": 0}
+
+    async def agent_fn(value: str) -> str:
+        calls[value] += 1
+        # The flaky case fails on every second attempt.
+        if value == "flaky" and calls[value] % 2 == 0:
+            return "wrong"
+        return value
+
+    cases = [
+        Case(id=v, input=v, expected=Expected(output_equals=v))
+        for v in ("steady", "flaky")
+    ]
+    report = await EvalRunner(default_scorers(), concurrency=2, repeats=4).run(
+        dataset(*cases), agent_fn, run_id="rep"
+    )
+    assert calls == {"steady": 4, "flaky": 4}
+    assert report.repeats == 4
+    steady, flaky = report.cases
+    assert (steady.n_attempts, steady.passes, steady.passed) == (4, 4, True)
+    assert (flaky.n_attempts, flaky.passes, flaky.intermittent) == (4, 2, True)
+    assert flaky.run.output == "wrong"  # the first failing attempt is shown
+    assert report.metrics["pass_rate"] == 0.75
+    assert report.metrics["pass_at_k"] == 1.0 and report.metrics["pass_all_k"] == 0.5
+    # Each attempt is its own trace, numbered on the root span.
+    roots = [s for s in spans.get_finished_spans() if s.name == "eval case flaky"]
+    assert sorted(r.attributes[C.AEG_EVAL_ATTEMPT] for r in roots) == [1, 2, 3, 4]
+    traces = {a.run.trace_id for a in flaky.attempts}
+    assert traces == {f"{r.context.trace_id:032x}" for r in roots}
+    assert len(traces) == 4
+
+
+async def test_a_single_attempt_is_not_numbered(spans):
+    await EvalRunner([]).run(dataset(Case(id="c1", input=1)), lambda x: x)
+    (root,) = [s for s in spans.get_finished_spans() if s.name == "eval case c1"]
+    assert C.AEG_EVAL_ATTEMPT not in root.attributes
+
+
+def test_repeats_must_be_positive():
+    with pytest.raises(ValueError, match="repeats"):
+        EvalRunner([], repeats=0)
+
+
+async def test_each_attempt_has_its_own_cache_entry(tmp_path):
+    calls = []
+
+    async def counted(value):
+        calls.append(value)
+        return value
+
+    cache = KVCache(tmp_path / "cache.db")
+    data = dataset(Case(id="c1", input=1))
+    # A single run fills the single-run key...
+    await EvalRunner([], cache=cache).run(data, counted, agent_version="v1")
+    assert len(calls) == 1
+    # ...which serves attempt 1 of a repeated run; attempts 2 and 3 run.
+    first = await EvalRunner([], cache=cache, repeats=3).run(
+        data, counted, agent_version="v1"
+    )
+    assert len(calls) == 3
+    assert [a.run.cached for a in first.cases[0].attempts] == [True, False, False]
+    # Repeating the run reuses every attempt, never one attempt for another.
+    again = await EvalRunner([], cache=cache, repeats=3).run(
+        data, counted, agent_version="v1"
+    )
+    assert len(calls) == 3 and cache.count("run") == 3
+    assert all(a.run.cached for a in again.cases[0].attempts)
+
+
 # --- loading agents -------------------------------------------------------------- #
 
 AGENT_MODULE = """\

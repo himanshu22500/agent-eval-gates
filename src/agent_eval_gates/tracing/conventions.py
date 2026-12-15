@@ -76,6 +76,7 @@ AEG_EVAL_CASE_ID = "aeg.eval.case_id"
 AEG_EVAL_DATASET = "aeg.eval.dataset"
 AEG_EVAL_PASSED = "aeg.eval.passed"  # bool on the eval case's root span
 AEG_EVAL_CACHED = "aeg.eval.cached"  # the agent run came from the cache
+AEG_EVAL_ATTEMPT = "aeg.eval.attempt"  # 1-based attempt number, with --repeats
 
 TRANSPORT_LOCAL = "local"
 TRANSPORT_MCP = "mcp"
