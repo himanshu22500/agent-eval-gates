@@ -13,14 +13,18 @@ import pytest
 from agent_eval_gates.evals.models import Dataset
 from agent_eval_gates.evals.runner import EvalRunner, run_with_agent
 from agent_eval_gates.evals.scorers import default_scorers
+from agent_eval_gates.gate.compare import evaluate
+from agent_eval_gates.gate.config import GateConfig
 from agent_eval_gates.llm.fake import FakeProvider
 from agent_eval_gates.reference import scenario as scenario_mod
 from agent_eval_gates.reference.agent import (
     SupportAgent,
     load_prompt,
+    make_model,
     render_turn,
 )
 from agent_eval_gates.reference.scripted_model import (
+    FLAKE_ANSWER,
     Rules,
     ScriptedSupportModel,
     decide,
@@ -157,6 +161,53 @@ async def test_scripted_model_reads_the_rendered_turn() -> None:
     assert json.loads(response.text) == response.structured
 
 
+async def _flakes(model: ScriptedSupportModel, message: str, runs: int) -> list[bool]:
+    """Start ``runs`` runs of ``message``: which ones flaked."""
+    flaked = []
+    for _ in range(runs):
+        response = await model.complete(
+            render_turn(message, []), system=load_prompt("v1"), purpose="agent"
+        )
+        flaked.append(response.structured["answer"] == FLAKE_ANSWER)
+    return flaked
+
+
+async def test_scripted_flakes_are_seeded_and_reproducible() -> None:
+    message = "Where is my order A1001?"
+    first = await _flakes(ScriptedSupportModel(flake=0.3, seed=7), message, 40)
+    again = await _flakes(ScriptedSupportModel(flake=0.3, seed=7), message, 40)
+    other = await _flakes(ScriptedSupportModel(flake=0.3, seed=8), message, 40)
+    assert first == again and first != other
+    assert 0 < sum(first) < 40
+    assert not any(await _flakes(ScriptedSupportModel(), message, 10))
+    assert all(await _flakes(ScriptedSupportModel(flake=1.0), message, 10))
+    # Only a run's first turn can flake: once tools have run, it carries on.
+    model = ScriptedSupportModel(flake=1.0)
+    looked_up = [
+        {"tool": "lookup_order", "result": StoreTools.load().lookup_order("A1001")}
+    ]
+    response = await model.complete(
+        render_turn(message, looked_up), system=load_prompt("v1"), purpose="agent"
+    )
+    assert response.structured["answer"] != FLAKE_ANSWER
+    with pytest.raises(ValueError):
+        ScriptedSupportModel(flake=1.5)
+
+
+def test_scripted_model_options_come_from_the_model_spec() -> None:
+    plain = make_model("scripted")
+    assert isinstance(plain, ScriptedSupportModel) and plain.flake == 0.0
+    flaky = make_model("scripted:flake=0.25, seed=3")
+    assert isinstance(flaky, ScriptedSupportModel)
+    assert (flaky.flake, flaky.seed) == (0.25, 3)
+    assert make_model("scripted:").flake == 0.0
+    for bad in ("scripted:flake=x", "scripted:temperature=1", "scripted:flake"):
+        with pytest.raises(ValueError, match="bad scripted model option"):
+            make_model(bad)
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        make_model("scripted:flake=2")
+
+
 # --- the agent over MCP ------------------------------------------------------------ #
 
 
@@ -225,6 +276,43 @@ async def test_eval_over_the_dataset_catches_the_v2_regression(tmp_path) -> None
         "refund-outside-window",
     ]
     assert outcomes["v3"] == []
+
+
+@needs_subprocess
+async def test_repeats_tell_seeded_flakiness_from_the_v2_regression() -> None:
+    """Flaky in both runs, regressed in v2: the gate must tell them apart."""
+    dataset = Dataset.load(DATASET)
+
+    async def run(prompt: str, seed: int):
+        runner = EvalRunner(default_scorers(None), concurrency=4, repeats=6)
+
+        async def go(agent):
+            return await runner.run(dataset, agent, agent_version=agent.version)
+
+        model = f"scripted:flake=0.2,seed={seed}"
+        return await run_with_agent(
+            SupportAgent(prompt, model=model, trace_store=""), go
+        )
+
+    baseline, current = await run("v1", 1), await run("v2", 2)
+    # Seeded: the same seed gives the same pass counts, whatever the timing.
+    again = await run("v1", 1)
+    assert [c.passes for c in again.cases] == [c.passes for c in baseline.cases]
+
+    result = evaluate(current, baseline, GateConfig.default())
+    regressed = {o.case_id for o in result.new_failures}
+    assert regressed == {
+        "refund-already-refunded",
+        "refund-not-delivered",
+        "refund-outside-window",
+    }
+    # Flakes made other cases intermittent in both runs: noise, not regressions.
+    flaky = {o.case_id for o in result.flaky}
+    assert {o.case_id for o in result.flaky if o.change == "flaky"}
+    assert not flaky & regressed
+    assert all(o.p_value is not None for o in result.cases)
+    assert not result.passed
+    assert any("significantly more often" in b for b in result.blocking)
 
 
 def test_prompt_version_is_a_content_hash() -> None:

@@ -11,10 +11,20 @@ the scenario uses a real model (``claude -p``) instead; see ``scenario.py``.
 
 This is not a model of language: intents come from keywords in the customer
 message, and answers are templates filled from tool results.
+
+It is deterministic unless asked not to be. ``flake`` (``AEG_AGENT_MODEL=
+scripted:flake=0.2,seed=7``) makes each run of the agent go wrong with that
+probability: the model answers at once, without a tool call, so any case
+that expects a tool fails. That gives tests and the scenario flaky cases on
+demand, next to the real regressions prompt v2 causes. The draws are seeded
+and depend only on the seed, the message and how many times this model has
+seen that message, so the k-th run of a message flakes or not whatever the
+concurrency or timing, and a run's pass counts are reproducible.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -34,6 +44,8 @@ RULES: dict[str, str] = {
 }
 
 _ORDER_ID = re.compile(r"\b([A-Za-z]\d{4})\b")
+
+FLAKE_ANSWER = "Sorry, I can't look that up right now. Please try again later."
 
 
 @dataclass(frozen=True)
@@ -240,18 +252,73 @@ def decide(rules: Rules, message: str, results: list[dict[str, Any]]) -> dict[st
     return _answer("Hi! How can I help with your order today?")
 
 
+def parse_options(spec: str) -> dict[str, Any]:
+    """``scripted:flake=0.2,seed=7`` → ``{"flake": 0.2, "seed": 7}``.
+
+    ``scripted`` alone means no options. Unknown options and bad values are
+    a ``ValueError``, so a typo in ``AEG_AGENT_MODEL`` fails loudly.
+    """
+    _, _, text = spec.partition(":")
+    options: dict[str, Any] = {}
+    for item in filter(None, (part.strip() for part in text.split(","))):
+        key, sep, value = item.partition("=")
+        key = key.strip()
+        try:
+            if not sep:
+                raise ValueError("expected key=value")
+            if key == "flake":
+                options[key] = float(value)
+            elif key == "seed":
+                options[key] = int(value)
+            else:
+                raise ValueError("options are flake and seed")
+        except ValueError as exc:
+            raise ValueError(f"bad scripted model option {item!r}: {exc}") from None
+    return options
+
+
 class ScriptedSupportModel(BaseProvider):
-    """``decide`` behind the provider interface: one call, one action."""
+    """``decide`` behind the provider interface: one call, one action.
+
+    With ``flake`` above 0, each run of the agent (its first turn for a
+    message) flakes with that probability, seeded by ``seed``: see the module
+    docstring.
+    """
 
     provider_name = "scripted"
     counts_against_budget = False
 
-    def __init__(self, model: str = "support-rules") -> None:
+    def __init__(
+        self, model: str = "support-rules", *, flake: float = 0.0, seed: int = 0
+    ) -> None:
         super().__init__(model)
+        if not 0.0 <= flake <= 1.0:
+            raise ValueError(f"flake must be between 0 and 1, got {flake}")
+        self.flake = flake
+        self.seed = seed
+        self._runs: dict[str, int] = {}
+
+    @classmethod
+    def from_spec(cls, spec: str) -> ScriptedSupportModel:
+        """The model ``scripted`` or ``scripted:flake=0.2,seed=7`` names."""
+        return cls(**parse_options(spec))
+
+    def flakes(self, message: str) -> bool:
+        """Whether this run of ``message`` goes wrong; counts the run."""
+        run = self._runs.get(message, 0)
+        self._runs[message] = run + 1
+        if self.flake <= 0.0:
+            return False
+        digest = hashlib.sha256(f"{self.seed}:{run}:{message}".encode()).digest()
+        return int.from_bytes(digest[:8], "big") / 2**64 < self.flake
 
     async def _complete(
         self, prompt: str, *, system: str, json_schema: dict | None
     ) -> LLMResponse:
         message, results = _parse_turn(prompt)
-        action = decide(Rules.from_prompt(system), message, results)
+        # A run starts with no tool results; only then may it flake.
+        if not results and self.flakes(message):
+            action = _answer(FLAKE_ANSWER)
+        else:
+            action = decide(Rules.from_prompt(system), message, results)
         return LLMResponse(text=json.dumps(action), structured=action, model=self.model)

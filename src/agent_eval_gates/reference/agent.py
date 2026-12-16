@@ -85,12 +85,16 @@ def load_prompt(name: str) -> str:
 
 
 def make_model(spec: str | None = None) -> BaseProvider:
-    """The agent's model: ``scripted`` or any ``get_provider`` model string."""
+    """The agent's model: ``scripted`` or any ``get_provider`` model string.
+
+    ``scripted:flake=0.2,seed=7`` is the scripted model with seeded flakiness
+    (see ``scripted_model``).
+    """
     spec = spec or get_settings().agent_model
     if spec == SCRIPTED or spec.startswith(SCRIPTED + ":"):
         from agent_eval_gates.reference.scripted_model import ScriptedSupportModel
 
-        return ScriptedSupportModel()
+        return ScriptedSupportModel.from_spec(spec)
     return get_provider(spec)
 
 
