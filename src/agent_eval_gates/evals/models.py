@@ -445,6 +445,11 @@ class RunReport(BaseModel):
         return next((c for c in self.cases if c.case_id == case_id), None)
 
     @property
+    def attempts_per_case(self) -> int:
+        """How many times each case ran: 1 unless the run used ``--repeats``."""
+        return max([self.repeats, *(c.n_attempts for c in self.cases)])
+
+    @property
     def failing(self) -> list[CaseResult]:
         return [c for c in self.cases if not c.passed]
 

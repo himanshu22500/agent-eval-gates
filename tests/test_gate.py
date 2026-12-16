@@ -18,8 +18,13 @@ from agent_eval_gates.evals.models import (
     Score,
     compute_metrics,
 )
-from agent_eval_gates.gate.compare import check_metric, evaluate
-from agent_eval_gates.gate.config import SCHEMA_VERSION, GateConfig, MetricRule
+from agent_eval_gates.gate.compare import check_metric, classify_repeats, evaluate
+from agent_eval_gates.gate.config import (
+    SCHEMA_VERSION,
+    GateConfig,
+    MetricRule,
+    RepeatRules,
+)
 from agent_eval_gates.gate.report import to_json, to_markdown
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -81,6 +86,26 @@ def _report(*cases: CaseResult, run_id: str = "current", **kwargs) -> RunReport:
 
 def _config(**metrics) -> GateConfig:
     return GateConfig(metrics={k: MetricRule(**v) for k, v in metrics.items()})
+
+
+def _repeated(case_id: str, passes: int, attempts: int = 5, *, run: str = "current"):
+    """A case run ``attempts`` times that passed ``passes`` of them."""
+    tries = [
+        _case(
+            case_id,
+            i < passes,
+            run=f"{run}-{i}",
+            detail="" if i < passes else "skipped lookup_order",
+        ).all_attempts[0]
+        for i in range(attempts)
+    ]
+    return CaseResult.from_attempts(case_id, tries)
+
+
+def _repeated_report(counts: dict[str, int], attempts: int = 5, **kwargs):
+    run = kwargs.get("run_id", "current")
+    cases = [_repeated(i, n, attempts, run=run) for i, n in counts.items()]
+    return _report(*cases, repeats=attempts, **kwargs)
 
 
 # --- rules --------------------------------------------------------------------- #
@@ -229,6 +254,156 @@ def test_an_errored_case_never_passes():
     assert outcome.failed_checks[0].scorer == "error"
 
 
+# --- repeats: noise or regression ------------------------------------------------ #
+
+
+@pytest.mark.parametrize(
+    ("passes", "attempts", "base_passes", "base_attempts", "change"),
+    [
+        (5, 5, 5, 5, "unchanged"),
+        (1, 5, 5, 5, "new_failure"),  # 4 of 5 fail: p = 6/252
+        (2, 5, 5, 5, "newly_flaky"),  # 3 of 5 fail: p = 21/252, not significant
+        (4, 5, 5, 5, "newly_flaky"),
+        (3, 5, 3, 5, "flaky"),
+        (2, 5, 3, 5, "flaky"),
+        (0, 5, 2, 5, "flaky"),  # intermittent before; 0/5 is not significant
+        (0, 5, 4, 5, "new_failure"),  # 4/5 to 0/5 is
+        (5, 5, 3, 5, "fixed"),
+        (5, 5, 0, 5, "fixed"),
+        (0, 5, 0, 5, "still_failing"),
+        (2, 5, 0, 5, "still_failing"),
+        (0, 2, 2, 2, "new_failure"),  # a complete flip, though p = 1/6
+        (1, 2, 2, 2, "newly_flaky"),
+        (2, 10, 9, 10, "new_failure"),  # unequal and larger samples work alike
+    ],
+)
+def test_classify_repeats(passes, attempts, base_passes, base_attempts, change):
+    got, p_value = classify_repeats(
+        passes, attempts, base_passes, base_attempts, alpha=0.05
+    )
+    assert got == change
+    assert 0.0 < p_value <= 1.0
+
+
+def test_the_significance_level_is_configurable():
+    # 3 of 5 failing against a clean baseline: p = 0.083.
+    assert classify_repeats(2, 5, 5, 5, alpha=0.05)[0] == "newly_flaky"
+    assert classify_repeats(2, 5, 5, 5, alpha=0.10)[0] == "new_failure"
+    # 4 of 5: p = 0.024, a regression at 5 % but not at 1 %.
+    assert classify_repeats(1, 5, 5, 5, alpha=0.01)[0] == "newly_flaky"
+    with pytest.raises(ValueError):
+        RepeatRules(alpha=0)
+    with pytest.raises(ValueError):
+        RepeatRules(alpha=1.5)
+
+
+def test_repeated_runs_tell_flaky_cases_from_regressions():
+    baseline = _repeated_report(
+        {"steady": 5, "broke": 5, "wobbly": 5, "flaky": 3, "fixed": 2, "dead": 0},
+        run_id="base",
+    )
+    current = _repeated_report(
+        {"steady": 5, "broke": 1, "wobbly": 4, "flaky": 2, "fixed": 5, "dead": 0}
+    )
+    result = evaluate(current, baseline, GateConfig(metrics={}))
+    changes = {o.case_id: o.change for o in result.cases}
+    assert changes == {
+        "steady": "unchanged",
+        "broke": "new_failure",
+        "wobbly": "newly_flaky",
+        "flaky": "flaky",
+        "fixed": "fixed",
+        "dead": "still_failing",
+    }
+    broke = result.new_failures[0]
+    assert (broke.baseline_passes, broke.passes, broke.attempts) == (5, 1, 5)
+    assert broke.p_value == pytest.approx(6 / 252)
+    # The trace shown is a failing attempt's.
+    assert broke.trace_id == _trace("broke", "current-1")
+    assert [o.case_id for o in result.flaky] == ["wobbly", "flaky"]
+    assert [o.case_id for o in result.fixed] == ["fixed"]
+    assert not result.passed
+    assert result.blocking == [
+        "1 case fails significantly more often than in the baseline (one-sided "
+        "Fisher exact test, p ≤ 0.05): `broke` (5/5 → 1/5 passed)"
+    ]
+    assert any(
+        n.startswith(
+            "2 flaky cases reported, not blocking (`repeats.flaky: warn`): "
+            "`wobbly` (5/5 → 4/5 passed), `flaky` (3/5 → 2/5 passed)."
+        )
+        for n in result.notes
+    )
+
+
+def test_flaky_cases_warn_by_default_and_stay_out_of_the_metrics():
+    baseline = _repeated_report({"a": 5, "f": 3}, run_id="base")
+    current = _repeated_report({"a": 5, "f": 2})
+    # Counted, f would drop pass_rate from 80 % to 70 % and block the default.
+    assert current.metrics["pass_rate"] < baseline.metrics["pass_rate"]
+    result = evaluate(current, baseline, GateConfig.default())
+    assert result.passed, result.blocking
+    assert [(o.case_id, o.change) for o in result.flaky] == [("f", "flaky")]
+    assert result.metrics["pass_rate"] == 1.0 and result.metrics["n_cases"] == 1
+    assert result.baseline_metrics["n_cases"] == 1
+    assert any("left out of the gate's metrics" in n for n in result.notes)
+
+
+def test_flaky_cases_can_fail_the_gate():
+    baseline = _repeated_report({"a": 5, "f": 3}, run_id="base")
+    current = _repeated_report({"a": 5, "f": 2})
+    config = GateConfig(metrics={}, repeats=RepeatRules(flaky="fail"))
+    result = evaluate(current, baseline, config)
+    assert not result.passed
+    assert result.blocking == [
+        "1 flaky case (failed on some attempts, not significantly more often "
+        "than in the baseline; `repeats.flaky: fail`): `f` (3/5 → 2/5 passed)"
+    ]
+    # Under fail the case counts in the metrics like any other.
+    assert result.metrics["n_cases"] == 2
+    # A quarantined case never blocks.
+    quarantined = config.model_copy(update={"quarantine": ["f"]})
+    assert evaluate(current, baseline, quarantined).passed
+
+
+def test_newly_flaky_cases_stay_in_the_metrics():
+    baseline = _repeated_report({"a": 5, "b": 5}, run_id="base")
+    current = _repeated_report({"a": 5, "b": 4})
+    result = evaluate(current, baseline, GateConfig.default())
+    assert [(o.case_id, o.change) for o in result.flaky] == [("b", "newly_flaky")]
+    assert not result.new_failures
+    # Not a regression on its own, but the lost pass still counts: the default
+    # rule allows no drop at all. A tolerance lets it through.
+    assert not result.passed
+    assert result.blocking[0].startswith("`pass_rate` = 0.9: dropped 0.1")
+    tolerant = _config(pass_rate={"max_drop": 0.15})
+    assert evaluate(current, baseline, tolerant).passed
+
+
+def test_old_single_run_baselines_still_compare():
+    # A baseline written before repeats existed: one attempt per case.
+    old = _report(_case("a", run="base"), _case("b", run="base"), run_id="base")
+    current = _repeated_report({"a": 5, "b": 4})
+    result = evaluate(current, old, GateConfig(metrics={}))
+    # The exact rule: b passed in the baseline and failed an attempt now.
+    assert [o.case_id for o in result.new_failures] == ["b"]
+    assert result.new_failures[0].p_value is None
+    assert result.blocking == ["1 case that passed in the baseline now fails: `b`"]
+    assert any("The baseline made one attempt per case" in n for n in result.notes)
+    # And the other way round.
+    back = evaluate(old, current, GateConfig(metrics={}))
+    assert [o.change for o in back.cases] == ["unchanged", "fixed"]
+    assert any("This run made one attempt per case" in n for n in back.notes)
+
+
+def test_different_repeat_counts_are_noted():
+    baseline = _repeated_report({"a": 3}, attempts=3, run_id="base")
+    current = _repeated_report({"a": 5})
+    result = evaluate(current, baseline, GateConfig(metrics={}))
+    assert result.cases[0].change == "unchanged"
+    assert any("made 3 attempts per case and this run 5" in n for n in result.notes)
+
+
 # --- config ------------------------------------------------------------------- #
 
 
@@ -245,6 +420,18 @@ def test_config_loads_versioned_yaml(tmp_path):
     path.write_text("version: 2\nmetrics: {}\n")
     with pytest.raises(ValueError, match="version 2 is not supported"):
         GateConfig.load(path)
+
+
+def test_repeat_rules_in_the_config(tmp_path):
+    path = tmp_path / "gate.yaml"
+    path.write_text("metrics: {}\n")
+    assert GateConfig.load(path).repeats == RepeatRules(alpha=0.05, flaky="warn")
+    path.write_text("metrics: {}\nrepeats: {alpha: 0.1, flaky: fail}\n")
+    assert GateConfig.load(path).repeats == RepeatRules(alpha=0.1, flaky="fail")
+    for bad in ("{flaky: ignore}", "{alpha: 0}", "{alpha: 1}", "{min_attempts: 3}"):
+        path.write_text(f"metrics: {{}}\nrepeats: {bad}\n")
+        with pytest.raises(ValueError):
+            GateConfig.load(path)
 
 
 @pytest.mark.parametrize(
@@ -491,6 +678,29 @@ def test_cli_baseline_promotion(tmp_path):
         app, ["gate", "baseline", "--report", str(tmp_path / "nope.json")]
     )
     assert missing.exit_code == 2
+
+
+def test_cli_baseline_refuses_a_repeated_run_with_an_errored_attempt(tmp_path):
+    tries = [
+        _case("a", False).all_attempts[0],  # failed, no error: the one shown
+        _case("a", False, error="TimeoutError: tool server").all_attempts[0],
+        _case("a").all_attempts[0],
+    ]
+    report = _report(CaseResult.from_attempts("a", tries), repeats=3)
+    assert report.cases[0].run.error is None
+    report.save(tmp_path / "r.json")
+    refused = runner.invoke(
+        app,
+        [
+            "gate",
+            "baseline",
+            "--report",
+            str(tmp_path / "r.json"),
+            "--out",
+            str(tmp_path / "b.json"),
+        ],
+    )
+    assert refused.exit_code == 1 and "(a)" in refused.output
 
 
 # --- the GitHub Action and the example workflow --------------------------------- #

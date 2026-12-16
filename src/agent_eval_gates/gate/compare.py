@@ -9,6 +9,12 @@ Two kinds of evidence block a merge:
    case that fails. Aggregate metrics can hide a regression (one case breaks
    while another is fixed); per-case flips cannot.
 
+When both runs made several attempts at a case (``aeg eval run --repeats``),
+a flip is a statistical question: the case regressed only if it fails
+significantly more often than in the baseline (a one-sided Fisher exact
+test, ``RepeatRules``). Cases that fail now but not significantly more often
+are flaky; ``repeats.flaky`` makes them warn or block.
+
 Quarantined cases are reported but never block, and are left out of the
 metrics the gate checks.
 """
@@ -20,6 +26,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from agent_eval_gates.evals.models import CaseResult, RunReport, compute_metrics
+from agent_eval_gates.evals.stats import fisher_greater
 from agent_eval_gates.gate.config import (
     SCHEMA_VERSION,
     GateConfig,
@@ -53,15 +60,23 @@ class FailedCheck(BaseModel):
 
 
 Change = Literal[
-    "new_failure",  # passed in the baseline, fails now
-    "fixed",  # failed in the baseline, passes now
+    # Passed in the baseline, fails now. With repeats in both runs: fails
+    # significantly more often than in the baseline (a regression).
+    "new_failure",
+    "fixed",  # failed in the baseline, passes now (every attempt)
     "new_case_failing",  # not in the baseline, fails
     "new_case",  # not in the baseline, passes
     "still_failing",
     "unchanged",  # passed and still passes
     "failing",  # fails, and there is no baseline to compare with
     "passing",  # passes, and there is no baseline to compare with
+    # With repeats in both runs, failed at least once now but not
+    # significantly more often than in the baseline, where it was
+    # intermittent too (flaky) or passed every attempt (newly_flaky).
+    "flaky",
+    "newly_flaky",
 ]
+FLAKY_CHANGES: tuple[Change, ...] = ("flaky", "newly_flaky")
 
 
 class CaseOutcome(BaseModel):
@@ -77,6 +92,14 @@ class CaseOutcome(BaseModel):
     failed_checks: list[FailedCheck] = Field(default_factory=list)
     error: str | None = None
     quarantined: bool = False
+    # Attempts and passes per run; the baseline's are None for a new case.
+    attempts: int = 1
+    passes: int = 0
+    baseline_attempts: int | None = None
+    baseline_passes: int | None = None
+    # The one-sided Fisher exact p-value that the case fails more often than
+    # in the baseline; set only when both runs made several attempts at it.
+    p_value: float | None = None
 
 
 class GateResult(BaseModel):
@@ -90,13 +113,16 @@ class GateResult(BaseModel):
     fixed: list[CaseOutcome] = Field(default_factory=list)
     new_cases_failing: list[CaseOutcome] = Field(default_factory=list)
     still_failing: list[CaseOutcome] = Field(default_factory=list)
+    # Flaky and newly flaky cases (runs with repeats only).
+    flaky: list[CaseOutcome] = Field(default_factory=list)
     removed_cases: list[str] = Field(default_factory=list)
     cases: list[CaseOutcome] = Field(default_factory=list)
     quarantined: list[str] = Field(default_factory=list)
     # One line per reason the gate failed; empty when it passed.
     blocking: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
-    # The metrics the rules were checked against (quarantined cases excluded).
+    # The metrics the rules were checked against: quarantined cases, and
+    # under `repeats.flaky: warn` cases flaky in both runs, are left out.
     metrics: dict[str, float] = Field(default_factory=dict)
     baseline_metrics: dict[str, float] = Field(default_factory=dict)
 
@@ -112,10 +138,11 @@ class GateResult(BaseModel):
 # --- metrics ------------------------------------------------------------------ #
 
 
-def gate_metrics(report: RunReport, quarantine: set[str]) -> dict[str, float]:
+def gate_metrics(report: RunReport, left_out: set[str]) -> dict[str, float]:
     """The run's metrics as the gate sees them.
 
-    The stored metrics are used as they are, unless quarantined cases ran:
+    The stored metrics are used as they are, unless cases the gate leaves out
+    ran (quarantined ones, and flaky ones under ``repeats.flaky: warn``):
     then every case-derived metric is recomputed without them, so a flaky
     case can't block through ``pass_rate``. Metrics the report carries that
     don't come from cases are kept. A report saved without metrics gets them
@@ -124,12 +151,12 @@ def gate_metrics(report: RunReport, quarantine: set[str]) -> dict[str, float]:
     metrics = dict(report.metrics)
     if not metrics and report.cases:
         metrics = compute_metrics(report.cases)
-    if not any(c.case_id in quarantine for c in report.cases):
+    if not any(c.case_id in left_out for c in report.cases):
         return metrics
     for key in compute_metrics(report.cases):
         metrics.pop(key, None)
     metrics.update(
-        compute_metrics([c for c in report.cases if c.case_id not in quarantine])
+        compute_metrics([c for c in report.cases if c.case_id not in left_out])
     )
     return metrics
 
@@ -243,21 +270,73 @@ def failed_checks(result: CaseResult) -> list[FailedCheck]:
     return checks
 
 
+def classify_repeats(
+    passes: int,
+    attempts: int,
+    baseline_passes: int,
+    baseline_attempts: int,
+    *,
+    alpha: float,
+) -> tuple[Change, float]:
+    """Judge a case both runs made several attempts at: ``(change, p-value)``.
+
+    The p-value is the one-sided Fisher exact test that the case fails more
+    often now than in the baseline. In order:
+
+    1. ``new_failure`` (regressed): ``p <= alpha``, or every baseline attempt
+       passed and every attempt fails now (no amount of noise explains a
+       complete flip, and with two attempts a side no p-value reaches 0.05);
+    2. passed every attempt now: ``unchanged`` if the baseline did too, else
+       ``fixed``;
+    3. failed at least once now, not significantly more often:
+       ``newly_flaky`` if the baseline passed every attempt, ``flaky`` if it
+       was intermittent, ``still_failing`` if it failed every attempt.
+    """
+    p_value = fisher_greater(
+        attempts - passes,
+        attempts,
+        baseline_attempts - baseline_passes,
+        baseline_attempts,
+    )
+    clean_before = baseline_passes == baseline_attempts
+    if p_value <= alpha + EPSILON or (clean_before and passes == 0):
+        return "new_failure", p_value
+    if passes == attempts:
+        return ("unchanged" if clean_before else "fixed"), p_value
+    if clean_before:
+        return "newly_flaky", p_value
+    if baseline_passes > 0:
+        return "flaky", p_value
+    return "still_failing", p_value
+
+
 def _outcome(
     result: CaseResult,
     before: CaseResult | None,
     *,
     has_baseline: bool,
     quarantined: bool,
+    alpha: float,
 ) -> CaseOutcome:
     passed = case_passed(result)
     baseline_passed = case_passed(before) if before is not None else None
+    p_value: float | None = None
     change: Change
     if not has_baseline:
         change = "passing" if passed else "failing"
-    elif baseline_passed is None:
+    elif before is None:
         change = "new_case" if passed else "new_case_failing"
+    elif result.n_attempts > 1 and before.n_attempts > 1:
+        change, p_value = classify_repeats(
+            result.passes,
+            result.n_attempts,
+            before.passes,
+            before.n_attempts,
+            alpha=alpha,
+        )
     elif baseline_passed:
+        # Either run made one attempt: the exact rule, where a case passed
+        # only if it passed every attempt.
         change = "unchanged" if passed else "new_failure"
     else:
         change = "fixed" if passed else "still_failing"
@@ -271,11 +350,51 @@ def _outcome(
         failed_checks=[] if passed else failed_checks(result),
         error=result.run.error,
         quarantined=quarantined,
+        attempts=result.n_attempts,
+        passes=result.passes,
+        baseline_attempts=before.n_attempts if before is not None else None,
+        baseline_passes=before.passes if before is not None else None,
+        p_value=p_value,
     )
 
 
 def _ids(outcomes: list[CaseOutcome]) -> str:
     return ", ".join(f"`{o.case_id}`" for o in outcomes)
+
+
+def pass_counts(outcome: CaseOutcome) -> str:
+    """``5/5 → 1/5``: attempts passed in the baseline, then in this run."""
+    now = f"{outcome.passes}/{outcome.attempts}"
+    if outcome.baseline_attempts is None:
+        return now
+    return f"{outcome.baseline_passes}/{outcome.baseline_attempts} → {now}"
+
+
+def _ids_with_counts(outcomes: list[CaseOutcome]) -> str:
+    return ", ".join(f"`{o.case_id}` ({pass_counts(o)} passed)" for o in outcomes)
+
+
+def _repeat_notes(current: RunReport, baseline: RunReport) -> list[str]:
+    now, before = current.attempts_per_case, baseline.attempts_per_case
+    if now > 1 and before == 1:
+        return [
+            "The baseline made one attempt per case, so case flips use the "
+            "exact rule (a case passes only if it passed every attempt). "
+            "Promote a run made with `--repeats` to tell flaky cases from "
+            "regressions."
+        ]
+    if now == 1 and before > 1:
+        return [
+            f"This run made one attempt per case and the baseline {before}, so "
+            "case flips use the exact rule. Run the evals with `--repeats` to "
+            "tell flaky cases from regressions."
+        ]
+    if now > 1 and before > 1 and now != before:
+        return [
+            f"The baseline made {before} attempts per case and this run {now}: "
+            "`pass_at_k` and `pass_all_k` are for different k."
+        ]
+    return []
 
 
 def _plural(n: int, word: str) -> str:
@@ -292,20 +411,8 @@ def evaluate(
     still listed).
     """
     quarantine = set(config.quarantine)
+    rules = config.repeats
     has_baseline = baseline is not None
-    metrics = gate_metrics(current, quarantine)
-    baseline_metrics = gate_metrics(baseline, quarantine) if baseline else {}
-
-    checks = [
-        check_metric(
-            name,
-            rule,
-            metrics.get(name),
-            baseline_metrics.get(name),
-            has_baseline=has_baseline,
-        )
-        for name, rule in config.metrics.items()
-    ]
 
     before: dict[str, CaseResult] = {}
     if baseline is not None:
@@ -317,8 +424,31 @@ def evaluate(
             before.get(result.case_id),
             has_baseline=has_baseline,
             quarantined=result.case_id in quarantine,
+            alpha=rules.alpha,
         )
         for result in current.cases
+    ]
+    flaky = [o for o in outcomes if o.change in FLAKY_CHANGES]
+
+    # Under `warn`, a case that was intermittent in the baseline too is noise
+    # this change did not cause: like a quarantined case it is left out of
+    # both runs' metrics, so it cannot block through pass_rate. A newly flaky
+    # case stays in, so many small losses still add up in the metric rules.
+    left_out = set(quarantine)
+    if rules.flaky == "warn":
+        left_out |= {o.case_id for o in flaky if o.change == "flaky"}
+    metrics = gate_metrics(current, left_out)
+    baseline_metrics = gate_metrics(baseline, left_out) if baseline else {}
+
+    checks = [
+        check_metric(
+            name,
+            rule,
+            metrics.get(name),
+            baseline_metrics.get(name),
+            has_baseline=has_baseline,
+        )
+        for name, rule in config.metrics.items()
     ]
     current_ids = {c.case_id for c in current.cases}
     removed = (
@@ -341,11 +471,21 @@ def evaluate(
     ]
     if config.block_on_new_failures:
         regressed = [o for o in new_failures if not o.quarantined]
-        if regressed:
-            verb = "fails" if len(regressed) == 1 else "fail"
+        flipped = [o for o in regressed if o.p_value is None]
+        if flipped:
+            verb = "fails" if len(flipped) == 1 else "fail"
             blocking.append(
-                f"{_plural(len(regressed), 'case')} that passed in the baseline "
-                f"now {verb}: {_ids(regressed)}"
+                f"{_plural(len(flipped), 'case')} that passed in the baseline "
+                f"now {verb}: {_ids(flipped)}"
+            )
+        tested = [o for o in regressed if o.p_value is not None]
+        if tested:
+            verb = "fails" if len(tested) == 1 else "fail"
+            blocking.append(
+                f"{_plural(len(tested), 'case')} {verb} significantly more often "
+                "than in the baseline (one-sided Fisher exact test, "
+                f"p ≤ {format_number(rules.alpha)}): "
+                f"{_ids_with_counts(tested)}"
             )
         new_failing = [o for o in new_cases_failing if not o.quarantined]
         if new_failing:
@@ -353,6 +493,13 @@ def evaluate(
             blocking.append(
                 f"{_plural(len(new_failing), 'new case')} {verb}: {_ids(new_failing)}"
             )
+    active_flaky = [o for o in flaky if not o.quarantined]
+    if active_flaky and rules.flaky == "fail":
+        blocking.append(
+            f"{_plural(len(active_flaky), 'flaky case')} (failed on some attempts, "
+            "not significantly more often than in the baseline; "
+            f"`repeats.flaky: fail`): {_ids_with_counts(active_flaky)}"
+        )
 
     notes: list[str] = []
     if baseline is None:
@@ -381,6 +528,19 @@ def evaluate(
             f"{_plural(len(removed), 'baseline case')} not in this run: "
             f"{', '.join(f'`{i}`' for i in removed)}."
         )
+    if baseline is not None:
+        notes += _repeat_notes(current, baseline)
+    if active_flaky and rules.flaky == "warn":
+        note = (
+            f"{_plural(len(active_flaky), 'flaky case')} reported, not blocking "
+            f"(`repeats.flaky: warn`): {_ids_with_counts(active_flaky)}."
+        )
+        if any(o.change == "flaky" for o in active_flaky):
+            note += (
+                " Cases intermittent in the baseline too are left out of the "
+                "gate's metrics."
+            )
+        notes.append(note)
 
     return GateResult(
         passed=not blocking,
@@ -390,6 +550,7 @@ def evaluate(
         fixed=[o for o in outcomes if o.change == "fixed"],
         new_cases_failing=new_cases_failing,
         still_failing=[o for o in outcomes if o.change == "still_failing"],
+        flaky=flaky,
         removed_cases=removed,
         cases=outcomes,
         quarantined=present_quarantine,

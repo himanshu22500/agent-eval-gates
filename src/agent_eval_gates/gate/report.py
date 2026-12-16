@@ -28,6 +28,8 @@ _CHANGE_LABEL = {
     "unchanged": "",
     "failing": "failing",
     "passing": "",
+    "flaky": "flaky",
+    "newly_flaky": "newly flaky",
 }
 
 

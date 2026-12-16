@@ -228,7 +228,11 @@ def promote(
     failure. Commit the baseline file with the change that produced it.
     """
     current = _load_report(report, "report")
-    errored = [c.case_id for c in current.cases if c.run.error is not None]
+    errored = [
+        c.case_id
+        for c in current.cases
+        if any(a.run.error is not None for a in c.all_attempts)
+    ]
     error_rate = current.metrics.get("error_rate", 0.0)
     if not force:
         if not current.cases:

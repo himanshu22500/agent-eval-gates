@@ -29,7 +29,6 @@ from agent_eval_gates.evals.pairwise import PairwiseJudge, compare_reports
 from agent_eval_gates.evals.pairwise import to_markdown as pairwise_markdown
 from agent_eval_gates.evals.report import (
     agent_label,
-    attempts_per_case,
     failed_check_names,
     repeat_counts,
     scorer_rows,
@@ -88,7 +87,7 @@ def _provider(model: str) -> Any:
 
 def _headline(report: RunReport) -> str:
     n = len(report.cases)
-    k = attempts_per_case(report)
+    k = report.attempts_per_case
     passed = sum(c.passed for c in report.cases)
     colour = "green" if passed == n else "yellow" if passed else "red"
     if k == 1:
@@ -108,7 +107,7 @@ def _headline(report: RunReport) -> str:
 
 def _print_summary(report: RunReport, paths: list[Path]) -> None:
     out = _out()
-    repeated = attempts_per_case(report) > 1
+    repeated = report.attempts_per_case > 1
     out.print(
         f"[bold]{escape(agent_label(report))}[/bold] on "
         f"[bold]{escape(report.dataset)}[/bold]: {_headline(report)} "

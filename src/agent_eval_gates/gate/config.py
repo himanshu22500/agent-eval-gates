@@ -8,6 +8,7 @@
       latency_p95_ms: {max_increase_pct: 50}
     block_on_new_failures: true
     quarantine: []
+    repeats: {alpha: 0.05, flaky: warn}
 
 A rule mixes two kinds of threshold:
 
@@ -26,6 +27,9 @@ deterministic scorers only, a required metric being absent is a broken run.
 Metric names are the ones ``compute_metrics`` produces (``pass_rate``,
 ``latency_p95_ms``, ``<scorer>.mean``...); see ``evals/models.py``.
 
+``repeats`` sets how cases run more than once (``aeg eval run --repeats``)
+are judged: see ``RepeatRules``.
+
 The file is versioned (``version: 1``, assumed when absent) so a config
 written for a future, incompatible schema fails loudly instead of being read
 with different meanings.
@@ -34,6 +38,7 @@ with different meanings.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -101,6 +106,32 @@ class MetricRule(BaseModel):
         return f"{text} (optional)" if self.optional else text
 
 
+class RepeatRules(BaseModel):
+    """How the gate judges a case that both runs made several attempts at.
+
+    A case counts as **regressed** only when it fails significantly more
+    often than in the baseline: a one-sided Fisher exact test on the two
+    runs' pass/fail counts gives ``p <= alpha``. A case that passed every
+    attempt in the baseline and fails every attempt now is regressed
+    whatever the p-value (with two attempts a side no p-value can reach
+    0.05). A case that failed at least once now without being significantly
+    worse is **flaky** when the baseline was intermittent too, and **newly
+    flaky** when the baseline passed every attempt. ``flaky`` decides
+    whether both kinds only warn or also block.
+
+    A case either run made one attempt at is judged by the exact rule: it
+    passed only if it passed every attempt.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Significance level of the one-sided Fisher exact test. Lower blocks
+    # less noise and needs more repeats to catch a real regression.
+    alpha: float = Field(default=0.05, gt=0, lt=1)
+    # warn: report flaky cases and leave them out of blocking; fail: block.
+    flaky: Literal["warn", "fail"] = "warn"
+
+
 class GateConfig(BaseModel):
     """What blocks a merge: metric rules, case flips, and a quarantine list.
 
@@ -117,6 +148,10 @@ class GateConfig(BaseModel):
     ``quarantine`` lists case ids known to be flaky. Their flips are reported
     but never block, and they are left out of the gate's metrics, so a
     quarantined case flipping cannot block through ``pass_rate`` either.
+
+    ``repeats`` decides how cases run several times in both runs are judged
+    (``RepeatRules``): only a significant rise in a case's failure rate is a
+    regression, and flaky cases warn or block.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -125,6 +160,7 @@ class GateConfig(BaseModel):
     metrics: dict[str, MetricRule] = Field(default_factory=dict)
     block_on_new_failures: bool = True
     quarantine: list[str] = Field(default_factory=list)
+    repeats: RepeatRules = Field(default_factory=RepeatRules)
 
     @field_validator("version", mode="before")
     @classmethod

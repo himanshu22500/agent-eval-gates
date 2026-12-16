@@ -56,11 +56,6 @@ def agent_label(report: RunReport) -> str:
     )
 
 
-def attempts_per_case(report: RunReport) -> int:
-    """How many times each case ran: 1 unless the run used ``--repeats``."""
-    return max([report.repeats, *(c.n_attempts for c in report.cases)])
-
-
 def repeat_counts(report: RunReport) -> tuple[int, int, int]:
     """Cases that passed every attempt, passed some, and passed none."""
     every = sum(c.passes == c.n_attempts for c in report.cases)
@@ -144,7 +139,7 @@ def _intermittent_section(report: RunReport, k: int) -> list[str]:
 
 def _summary_rows(report: RunReport) -> list[str]:
     n = len(report.cases)
-    k = attempts_per_case(report)
+    k = report.attempts_per_case
     if k == 1:
         passed = sum(c.passed for c in report.cases)
         rate = passed / n if n else 0.0
@@ -169,7 +164,7 @@ def _summary_rows(report: RunReport) -> list[str]:
 
 def to_markdown(report: RunReport, *, max_failing: int = 50) -> str:
     n = len(report.cases)
-    k = attempts_per_case(report)
+    k = report.attempts_per_case
     throughput = (
         f" ({n * k / report.duration_s:,.1f} {'cases' if k == 1 else 'attempts'}/s)"
         if report.duration_s > 0
