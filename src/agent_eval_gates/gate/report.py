@@ -3,9 +3,11 @@
 The Markdown is written for a reviewer skimming a pull request: the verdict
 on the first line, why it failed right under it, then the metric table, the
 cases that broke with the exact command that starts the fix loop, and every
-case's status folded away in a ``<details>`` block. Output is deterministic
-(no timestamps, stable ordering), so re-posting an unchanged result leaves
-the comment unchanged.
+case's status folded away in a ``<details>`` block. For runs made with
+``--repeats`` it also shows pass@k and pass^k, each case's passed attempts in
+both runs, and a section of flaky cases apart from the regressions. Output is
+deterministic (no timestamps, stable ordering), so re-posting an unchanged
+result leaves the comment unchanged.
 """
 
 from __future__ import annotations
@@ -14,7 +16,12 @@ import re
 import shlex
 
 from agent_eval_gates.evals.models import RunReport
-from agent_eval_gates.gate.compare import CaseOutcome, GateResult, MetricCheck
+from agent_eval_gates.gate.compare import (
+    CaseOutcome,
+    GateResult,
+    MetricCheck,
+)
+from agent_eval_gates.gate.config import format_number
 
 DETAIL_CHARS = 300
 
@@ -44,7 +51,16 @@ def _trim(text: str) -> str:
 
 
 def _is_rate(name: str) -> bool:
-    return name.endswith("pass_rate") or name == "error_rate"
+    return name.endswith("pass_rate") or name in (
+        "error_rate",
+        "pass_at_k",
+        "pass_all_k",
+    )
+
+
+def format_p(value: float) -> str:
+    """A p-value with two significant digits: ``0.024``, ``0.5``, ``1``."""
+    return f"{value:.2g}"
 
 
 def format_metric(name: str, value: float | None) -> str:
@@ -107,12 +123,34 @@ def fix_command(trace_id: str, dataset: str) -> str:
 # --- sections ------------------------------------------------------------------ #
 
 
+def _change(result: GateResult, name: str, label: str) -> str:
+    now = format_metric(name, result.metrics.get(name))
+    if name not in result.baseline_metrics:
+        return f"{label} {now}"
+    before = format_metric(name, result.baseline_metrics.get(name))
+    return f"{label} {before} → {now}"
+
+
+def repeat_summary(result: GateResult, current: RunReport) -> str | None:
+    """``pass@5 100.0% → 100.0% · pass^5 86.7% → 80.0%``, for repeated runs."""
+    k = current.attempts_per_case
+    if k == 1 or "pass_at_k" not in result.metrics:
+        return None
+    return (
+        f"{_change(result, 'pass_at_k', f'pass@{k}')} · "
+        f"{_change(result, 'pass_all_k', f'pass^{k}')}"
+    )
+
+
 def _summary_line(result: GateResult, current: RunReport) -> str:
     agent = current.agent + (
         f"@{current.agent_version}" if current.agent_version else ""
     )
     n = len(current.cases) or int(result.metrics.get("n_cases", 0))
     cases = f"{n} case" if n == 1 else f"{n} cases"
+    k = current.attempts_per_case
+    if k > 1:
+        cases += f" × {k} attempts"
     now = format_metric("pass_rate", result.metrics.get("pass_rate"))
     if result.has_baseline:
         before = format_metric("pass_rate", result.baseline_metrics.get("pass_rate"))
@@ -151,6 +189,15 @@ def _case_block(outcome: CaseOutcome, *, dataset: str, with_fix: bool) -> list[s
     if outcome.quarantined:
         title += " (quarantined: reported, does not block)"
     lines = [title, ""]
+    if outcome.attempts > 1 or (outcome.baseline_attempts or 1) > 1:
+        counts = f"- Passed {outcome.passes} of {outcome.attempts} attempts"
+        if outcome.baseline_attempts is not None:
+            counts += (
+                f" (baseline: {outcome.baseline_passes} of {outcome.baseline_attempts})"
+            )
+        if outcome.p_value is not None:
+            counts += f", p = {format_p(outcome.p_value)}"
+        lines.append(counts)
     for check in outcome.failed_checks:
         detail = _detail(check.detail)
         lines.append(f"- ❌ **{check.scorer}**" + (f": {detail}" if detail else ""))
@@ -181,6 +228,69 @@ def _case_block(outcome: CaseOutcome, *, dataset: str, with_fix: bool) -> list[s
     return lines
 
 
+def _regressions_intro(result: GateResult) -> str:
+    alpha = result.repeats.alpha
+    tested = sum(o.significant(alpha) for o in result.new_failures)
+    flipped = len(result.new_failures) - tested
+    test = (
+        "fail significantly more often than in the baseline (one-sided Fisher "
+        f"exact test, p ≤ {format_number(alpha)}): regressions, not noise."
+    )
+    if not tested:
+        return "These passed in the baseline and fail now."
+    if not flipped:
+        return f"These {test}"
+    return f"These passed in the baseline and fail now, or {test}"
+
+
+_FLAKY_KIND = {
+    "flaky": "flaky: intermittent in the baseline too",
+    "newly_flaky": "newly flaky: passed every attempt in the baseline",
+}
+
+
+def _flaky_section(result: GateResult) -> list[str]:
+    rules = result.repeats
+    alpha = format_number(rules.alpha)
+    effect = (
+        "They block the merge (`repeats.flaky: fail`)."
+        if rules.flaky == "fail"
+        else "They are reported and do not block (`repeats.flaky: warn`)."
+    )
+    lines = [
+        f"### Flaky cases ({len(result.flaky)})",
+        "",
+        "These failed on some attempts, but not significantly more often than "
+        f"in the baseline (one-sided Fisher exact test, α = {alpha}), so the "
+        f"gate counts them as noise, not regressions. {effect}",
+        "",
+        "| Case | Baseline | Current | p | | Trace |",
+        "|---|---:|---:|---:|---|---|",
+    ]
+    for case in result.flaky:
+        kind = _FLAKY_KIND.get(case.change, case.change)
+        if case.quarantined:
+            kind += " (quarantined)"
+        trace = f"`{case.trace_id[:8]}`" if case.trace_id else ""
+        p_value = format_p(case.p_value) if case.p_value is not None else "—"
+        lines.append(
+            f"| `{_cell(case.case_id)}` | {case.baseline_passes}/"
+            f"{case.baseline_attempts} | {case.passes}/{case.attempts} "
+            f"| {p_value} | {kind} | {trace} |"
+        )
+    return [*lines, ""]
+
+
+def _status(passed: bool | None, passes: int | None, attempts: int | None) -> str:
+    """✅ / ❌, with the passed attempts when there were several."""
+    if passed is None:
+        return "—"
+    icon = "✅" if passed else "❌"
+    if attempts is not None and attempts > 1:
+        return f"{icon} {passes}/{attempts}"
+    return icon
+
+
 def _cases_table(result: GateResult) -> list[str]:
     passing = sum(c.passed for c in result.cases)
     failing = len(result.cases) - passing
@@ -195,18 +305,16 @@ def _cases_table(result: GateResult) -> list[str]:
             "|---|:-:|:-:|---|---|",
         ]
         for case in result.cases:
-            before = (
-                "—"
-                if case.baseline_passed is None
-                else ("✅" if case.baseline_passed else "❌")
+            before = _status(
+                case.baseline_passed, case.baseline_passes, case.baseline_attempts
             )
+            now = _status(case.passed, case.passes, case.attempts)
             label = _CHANGE_LABEL[case.change]
             if case.quarantined:
                 label = f"{label} (quarantined)".strip()
             trace = f"`{case.trace_id[:8]}`" if case.trace_id else ""
             lines.append(
-                f"| `{_cell(case.case_id)}` | {before} | "
-                f"{'✅' if case.passed else '❌'} | {label} | {trace} |"
+                f"| `{_cell(case.case_id)}` | {before} | {now} | {label} | {trace} |"
             )
         lines.append("")
     if result.removed_cases:
@@ -251,6 +359,9 @@ def to_markdown(
     dataset = dataset_arg(current, dataset_path)
     verdict = "✅ Eval gate passed" if result.passed else "❌ Eval gate failed"
     lines = [f"## {verdict}", "", _summary_line(result, current), ""]
+    repeats = repeat_summary(result, current)
+    if repeats:
+        lines += [repeats, ""]
 
     if result.blocking:
         lines += ["**Blocking:**", "", *(f"- {b}" for b in result.blocking), ""]
@@ -261,8 +372,7 @@ def to_markdown(
 
     if result.new_failures:
         lines += [f"### Newly failing cases ({len(result.new_failures)})", ""]
-        lines.append("These passed in the baseline and fail now.")
-        lines.append("")
+        lines += [_regressions_intro(result), ""]
         for outcome in result.new_failures:
             lines += _case_block(outcome, dataset=dataset, with_fix=True)
 
@@ -281,6 +391,9 @@ def to_markdown(
         lines += [f"### Failing cases ({len(result.failing)})", ""]
         for outcome in result.failing:
             lines += _case_block(outcome, dataset=dataset, with_fix=True)
+
+    if result.flaky:
+        lines += _flaky_section(result)
 
     if result.fixed:
         lines += [f"### Fixed since baseline ({len(result.fixed)})", ""]

@@ -24,13 +24,15 @@ from rich.markup import escape
 from rich.table import Table
 
 from agent_eval_gates.evals.models import RunReport
-from agent_eval_gates.gate.compare import GateResult, evaluate
+from agent_eval_gates.gate.compare import GateResult, evaluate, pass_counts
 from agent_eval_gates.gate.config import GateConfig
 from agent_eval_gates.gate.report import (
     dataset_arg,
     fix_command,
     format_delta,
     format_metric,
+    format_p,
+    repeat_summary,
     to_json,
     to_markdown,
 )
@@ -99,10 +101,15 @@ def _print_result(
         if result.passed
         else "[bold red]Eval gate failed[/bold red]"
     )
+    k = current.attempts_per_case
+    attempts = f" × {k} attempts" if k > 1 else ""
     console.print(
         f"{verdict}  {escape(current.dataset)} · {escape(agent)} · "
-        f"{len(current.cases)} cases · {rate}"
+        f"{len(current.cases)} cases{attempts} · {rate}"
     )
+    repeats = repeat_summary(result, current)
+    if repeats:
+        console.print(escape(repeats))
     if result.checks:
         table = Table(show_edge=False, pad_edge=False)
         # Metric names must stay whole; the other columns may wrap.
@@ -129,6 +136,11 @@ def _print_result(
         console.print(f"note: {escape(note.replace('`', ''))}")
     for outcome in result.new_failures:
         scorers = ", ".join(c.scorer for c in outcome.failed_checks) or "failed"
+        if outcome.p_value is not None:
+            scorers = (
+                f"{pass_counts(outcome)} passed, p {format_p(outcome.p_value)}; "
+                + scorers
+            )
         console.print(
             f"[red]newly failing[/red] {escape(outcome.case_id)} ({escape(scorers)})"
         )
@@ -138,6 +150,13 @@ def _print_result(
         scorers = ", ".join(c.scorer for c in outcome.failed_checks) or "failed"
         console.print(
             f"[red]new case failing[/red] {escape(outcome.case_id)} ({escape(scorers)})"
+        )
+    for outcome in result.flaky:
+        label = "flaky" if outcome.change == "flaky" else "newly flaky"
+        p_value = format_p(outcome.p_value) if outcome.p_value is not None else "-"
+        console.print(
+            f"[yellow]{label}[/yellow] {escape(outcome.case_id)} "
+            f"({escape(pass_counts(outcome))} passed, p {p_value})"
         )
     for outcome in result.fixed:
         console.print(f"[green]fixed[/green] {escape(outcome.case_id)}")

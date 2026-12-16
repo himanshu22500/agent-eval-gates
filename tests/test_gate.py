@@ -523,6 +523,77 @@ def test_json_report_is_versioned():
     assert [c["case_id"] for c in data["new_failures"]] == ["refund-2"]
 
 
+def _flaky_runs() -> tuple[RunReport, RunReport]:
+    baseline = _repeated_report(
+        {"steady": 5, "broke": 5, "wobbly": 5, "flaky": 3, "fixed": 2},
+        run_id="base",
+    )
+    current = _repeated_report(
+        {"steady": 5, "broke": 1, "wobbly": 4, "flaky": 2, "fixed": 5}
+    )
+    return baseline, current
+
+
+def test_markdown_report_for_repeated_runs():
+    baseline, current = _flaky_runs()
+    result = evaluate(current, baseline, GateConfig(metrics={}))
+    md = to_markdown(result, current, baseline, dataset_path=DATASET)
+    assert md == to_markdown(result, current, baseline, dataset_path=DATASET)
+    assert md.startswith("## ❌ Eval gate failed\n")
+    # flaky is left out of the gate's metrics (warn), so 4 cases count.
+    assert "· 5 cases × 5 attempts · pass rate 85.0% → 75.0%\n" in md
+    assert "\npass@5 100.0% → 100.0% · pass^5 75.0% → 50.0%\n" in md
+    assert "### Newly failing cases (1)" in md
+    assert (
+        "These fail significantly more often than in the baseline (one-sided "
+        "Fisher exact test, p ≤ 0.05): regressions, not noise."
+    ) in md
+    assert "- Passed 1 of 5 attempts (baseline: 5 of 5), p = 0.024" in md
+    # The fix command starts from a failing attempt's trace.
+    broke = _trace("broke", "current-1")
+    assert f"aeg fix from-trace {broke} --dataset {DATASET}" in md
+    assert "### Flaky cases (2)" in md
+    assert "They are reported and do not block (`repeats.flaky: warn`)." in md
+    assert (
+        "| `wobbly` | 5/5 | 4/5 | 0.5 | newly flaky: passed every attempt in "
+        "the baseline |"
+    ) in md
+    assert (
+        "| `flaky` | 3/5 | 2/5 | 0.5 | flaky: intermittent in the baseline too |" in md
+    )
+    assert "| `broke` | ✅ 5/5 | ❌ 1/5 | newly failing |" in md
+    assert "| `fixed` | ❌ 2/5 | ✅ 5/5 | fixed |" in md
+    assert "| `pass_all_k` | 75.0% | 50.0% | -25.0 pp |" in md
+
+    strict = GateConfig(metrics={}, repeats=RepeatRules(flaky="fail"))
+    md = to_markdown(evaluate(current, baseline, strict), current, baseline)
+    assert "They block the merge (`repeats.flaky: fail`)." in md
+
+
+def test_markdown_report_for_a_complete_flip_with_two_attempts():
+    baseline = _repeated_report({"a": 2}, attempts=2, run_id="base")
+    current = _repeated_report({"a": 0}, attempts=2)
+    result = evaluate(current, baseline, GateConfig(metrics={}))
+    # p = 1/6 is not significant, but a complete flip is still a regression,
+    # described as one rather than as a test result.
+    assert result.new_failures[0].p_value == pytest.approx(1 / 6)
+    assert result.blocking == ["1 case that passed in the baseline now fails: `a`"]
+    md = to_markdown(result, current, baseline)
+    assert "These passed in the baseline and fail now.\n" in md
+    assert "- Passed 0 of 2 attempts (baseline: 2 of 2), p = 0.17" in md
+
+
+def test_json_report_for_repeated_runs():
+    baseline, current = _flaky_runs()
+    data = json.loads(to_json(evaluate(current, baseline, GateConfig(metrics={}))))
+    assert [c["case_id"] for c in data["flaky"]] == ["wobbly", "flaky"]
+    assert data["repeats"] == {"alpha": 0.05, "flaky": "warn"}
+    broke = data["new_failures"][0]
+    assert (broke["passes"], broke["attempts"]) == (1, 5)
+    assert (broke["baseline_passes"], broke["baseline_attempts"]) == (5, 5)
+    assert broke["p_value"] == pytest.approx(6 / 252)
+
+
 # --- CLI ---------------------------------------------------------------------- #
 
 
@@ -620,6 +691,52 @@ def test_cli_config_and_missing_baseline(tmp_path):
     assert first_run.exit_code == 0, first_run.output
     assert "not found" in first_run.output
     assert "not found: this is a first run" in md.read_text()
+
+
+def test_cli_with_repeated_runs(tmp_path):
+    baseline, current = _flaky_runs()
+    baseline.save(tmp_path / "baseline.json")
+    current.save(tmp_path / "current.json")
+    md = tmp_path / "gate.md"
+    args = ["gate", "run", "--report", str(tmp_path / "current.json")]
+    result = runner.invoke(
+        app,
+        [*args, "--baseline", str(tmp_path / "baseline.json"), "--markdown", str(md)],
+        env={"COLUMNS": "200"},
+    )
+    assert result.exit_code == 1, result.output
+    out = result.output
+    assert "5 cases × 5 attempts" in out
+    assert "pass@5 100.0% → 100.0% · pass^5 75.0% → 50.0%" in out
+    assert "newly failing broke (5/5 → 1/5 passed, p 0.024; tool_calls)" in out
+    assert "newly flaky wobbly (5/5 → 4/5 passed, p 0.5)" in out
+    assert "flaky flaky (3/5 → 2/5 passed, p 0.5)" in out
+    assert "### Flaky cases (2)" in md.read_text()
+
+    # Flaky cases block when the config says so.
+    config = tmp_path / "gate.yaml"
+    config.write_text("metrics: {}\nrepeats: {alpha: 0.01, flaky: fail}\n")
+    strict = runner.invoke(
+        app,
+        [*args, "--baseline", str(tmp_path / "baseline.json"), "--config", str(config)],
+        env={"COLUMNS": "200"},
+    )
+    assert strict.exit_code == 1
+    # At alpha 0.01, broke (p 0.024) is flaky too, and blocks as one.
+    assert "blocking: 3 flaky cases" in strict.output
+
+    # Against a baseline written before repeats: the exact rule, and a note.
+    old = _report(*(_case(i, run="old") for i in ("steady", "broke", "wobbly")))
+    old.save(tmp_path / "old.json")
+    assert "repeats" not in json.loads((tmp_path / "old.json").read_text())
+    mixed = runner.invoke(
+        app,
+        [*args, "--baseline", str(tmp_path / "old.json")],
+        env={"COLUMNS": "200"},
+    )
+    assert mixed.exit_code == 1
+    assert "The baseline made one attempt per case" in mixed.output
+    assert "newly failing wobbly (tool_calls)" in mixed.output
 
 
 def test_cli_baseline_promotion(tmp_path):

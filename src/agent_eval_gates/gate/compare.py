@@ -31,6 +31,7 @@ from agent_eval_gates.gate.config import (
     SCHEMA_VERSION,
     GateConfig,
     MetricRule,
+    RepeatRules,
     format_number,
 )
 
@@ -101,6 +102,10 @@ class CaseOutcome(BaseModel):
     # in the baseline; set only when both runs made several attempts at it.
     p_value: float | None = None
 
+    def significant(self, alpha: float) -> bool:
+        """Failing more often than in the baseline beyond noise (p <= alpha)."""
+        return self.p_value is not None and self.p_value <= alpha + EPSILON
+
 
 class GateResult(BaseModel):
     """The gate's verdict and everything the report needs to explain it."""
@@ -125,6 +130,8 @@ class GateResult(BaseModel):
     # under `repeats.flaky: warn` cases flaky in both runs, are left out.
     metrics: dict[str, float] = Field(default_factory=dict)
     baseline_metrics: dict[str, float] = Field(default_factory=dict)
+    # The rules repeated cases were judged by (from the config).
+    repeats: RepeatRules = Field(default_factory=RepeatRules)
 
     @property
     def failed_checks(self) -> list[MetricCheck]:
@@ -471,14 +478,15 @@ def evaluate(
     ]
     if config.block_on_new_failures:
         regressed = [o for o in new_failures if not o.quarantined]
-        flipped = [o for o in regressed if o.p_value is None]
+        # A complete flip with too few attempts for the test reads as a flip.
+        flipped = [o for o in regressed if not o.significant(rules.alpha)]
         if flipped:
             verb = "fails" if len(flipped) == 1 else "fail"
             blocking.append(
                 f"{_plural(len(flipped), 'case')} that passed in the baseline "
                 f"now {verb}: {_ids(flipped)}"
             )
-        tested = [o for o in regressed if o.p_value is not None]
+        tested = [o for o in regressed if o.significant(rules.alpha)]
         if tested:
             verb = "fails" if len(tested) == 1 else "fail"
             blocking.append(
@@ -558,4 +566,5 @@ def evaluate(
         notes=notes,
         metrics=metrics,
         baseline_metrics=baseline_metrics,
+        repeats=rules,
     )
