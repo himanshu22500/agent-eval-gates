@@ -58,13 +58,13 @@ or `ANTHROPIC_API_KEY` (for example from a CI secret).
 | `aeg traces show TRACE_ID [--json]` | One trace as a span tree, or spans + digest as JSON. A unique prefix of the id works. | 0; 1 if the store or trace is missing |
 | `aeg traces serve [--host] [--port] [--api-key] [--insecure]` | The web viewer (below). | 1 if refused |
 | `aeg traces import FILE.jsonl` | Load spans written by the JSONL exporter into the store. | 0; 1 on a bad file |
-| `aeg eval run -d DATASET -a AGENT [-o runs/report.json]` | Run every case against an agent; write the JSON and Markdown report. Options: `--agent-version`, `--agent-name`, `-c/--concurrency`, `--cache`, `--judge-model`, `--no-judge`, `--store` (`''` disables the store), `--timeout`, `--markdown`. | 0 even when cases fail; 2 on a usage error |
+| `aeg eval run -d DATASET -a AGENT [-o runs/report.json]` | Run every case against an agent; write the JSON and Markdown report. Options: `--agent-version`, `--agent-name`, `-c/--concurrency`, `--cache`, `--judge-model`, `--no-judge`, `--store` (`''` disables the store), `--timeout`, `--markdown`, `--repeats N` (run every case N times; see [Flaky cases](#flaky-cases-repeated-runs)). | 0 even when cases fail; 2 on a usage error |
 | `aeg eval compare A.json B.json -d DATASET` | Pairwise A/B judging of two runs, both orders asked. | 0; 2 on a usage error |
 | `aeg gate run --report R [--baseline B] [--config C]` | Gate a run against a baseline; `--markdown` writes the PR comment, `--json` the full result, `--dataset` goes into the printed fix commands. | 0 pass, 1 fail, 2 usage error |
 | `aeg gate baseline --report R [--out evals/baseline.json]` | Promote a run to the baseline; refuses a run with errored cases or no cases unless `--force`. | 0; 1 if refused; 2 usage error |
 | `aeg fix from-trace TRACE_ID --dataset FILE` | Turn a stored trace into a regression case; `--infer` and `--propose` call the fix model. | 0; 1 a model call failed; 2 usage error |
 | `aeg scenario ask MESSAGE [--prompt v1] [--model M]` | Answer one message with the reference agent; print the answer and its trace id. | 0 |
-| `aeg scenario run [--live] [--workdir] [--results FILE]` | Run the reference scenario end to end (offline unless `--live`); `--results` writes timings and outcomes as JSON. | 0; 1 if a step did not turn out as expected |
+| `aeg scenario run [--live] [--workdir] [--results FILE] [--repeats N]` | Run the reference scenario end to end (offline unless `--live`); `--results` writes timings and outcomes as JSON; `--repeats` runs each eval step with `--repeats N`. | 0; 1 if a step did not turn out as expected |
 
 Every `traces` and `fix` command reads the store at `--store`, else
 `AEG_TRACE_STORE`.
@@ -80,7 +80,7 @@ both. Settings are read once per process.
 |---|---|---|---|
 | `AEG_JUDGE_MODEL` | `claude-code:claude-opus-5-5` | `aeg eval run`, `aeg eval compare` | The judge, as `<provider>:<model>`: `claude-code:<model>` or `anthropic:<model>`. Fable models are refused. |
 | `AEG_FIX_MODEL` | `claude-code:claude-opus-5-5` | `aeg fix from-trace --infer / --propose` | The model that infers expectations and drafts fix proposals. |
-| `AEG_AGENT_MODEL` | `claude-code:claude-opus-5-5` | the reference agent (`aeg scenario ask`, `aeg eval run --agent agent_eval_gates.reference.agent:support_v1`) | The reference agent's model; `scripted` selects the offline rule-based model. Your own agents can read it as `get_settings().agent_model`. |
+| `AEG_AGENT_MODEL` | `claude-code:claude-opus-5-5` | the reference agent (`aeg scenario ask`, `aeg eval run --agent agent_eval_gates.reference.agent:support_v1`) | The reference agent's model; `scripted` selects the offline rule-based model, `scripted:flake=0.2,seed=7` the same with seeded flaky runs. Your own agents can read it as `get_settings().agent_model`. |
 | `AEG_CLAUDE_BIN` | empty: `claude` on `PATH`, else `~/.local/bin/claude` | the `claude-code` provider | Path to the Claude Code CLI (environment or `.env`). |
 | `AEG_CLAUDE_TIMEOUT_SECONDS` | `300` | the `claude-code` provider | Per-call timeout; a call over it is killed and raises `LLMError`. |
 | `AEG_CLAUDE_MAX_PARALLEL` | `3` | the `claude-code` provider | At most this many `claude` processes at once per event loop (environment or `.env`). |
@@ -472,6 +472,49 @@ Your agent's own model calls need the same choice. Keep the trace store as a
 build artifact (`AEG_TRACE_STORE=runs/traces.db` and upload it) so a failing
 case can be pulled into `aeg fix from-trace --store runs/traces.db` locally.
 
+### Flaky cases (repeated runs)
+
+A live agent can pass a case on one run and fail it on the next. With one
+attempt per case the gate cannot tell that noise from a regression, so the
+choices are a strict gate that blocks on noise or a quarantine list. Repeats
+let the gate measure it instead:
+
+```bash
+aeg eval run -d evals/support.yaml -a my_pkg.agent:support --repeats 5 -o runs/current.json
+aeg gate baseline --report runs/current.json          # on main: the baseline needs repeats too
+aeg gate run --report runs/current.json --baseline evals/baseline.json --config evals/gate.yaml
+```
+
+```yaml
+# evals/gate.yaml
+repeats:
+  alpha: 0.05   # regressed when a one-sided Fisher exact test gives p <= alpha
+  flaky: warn   # flaky cases: warn (report only) or fail (block the merge)
+```
+
+- A case **regresses** only when it fails significantly more often than in
+  the baseline, or passed every attempt there and fails every attempt now.
+  It blocks like any case that broke, with its pass counts and p-value.
+- A case that failed some attempts without being significantly worse is
+  **flaky** (the baseline was intermittent too) or **newly flaky** (the
+  baseline passed every attempt). Both are listed in their own section of the
+  PR comment; `repeats.flaky` decides whether they warn or block. Under
+  `warn`, flaky cases are left out of both runs' gate metrics like
+  quarantined ones; newly flaky cases are not, so a metric rule such as
+  `pass_rate: {max_drop: 0.0}` still sees their lost passes. Give `pass_rate`
+  a tolerance if a newly flaky case should not block on its own.
+- **Choosing N.** More attempts resolve smaller changes: with 5 attempts a
+  side and a clean baseline, a case must fail 4 of 5 to count as regressed at
+  `alpha: 0.05` (3 at `0.10`); the full table is in
+  [architecture](architecture.md#13-the-release-gate). Repeats multiply the
+  model calls and the time of the eval step by N.
+- **Mixed baselines.** If either the baseline or the run made one attempt
+  per case, the gate uses the exact rule (a case passed only if it passed
+  every attempt) and says so in a note. Older baselines therefore keep
+  working; promote a repeated run to get the statistical rule.
+- With `--cache`, each attempt has its own cache entry, so re-running the
+  same command reuses all N attempts and never one attempt for another.
+
 ## Schema versions and upgrades
 
 Every file format a release reads or writes carries a version, so a file
@@ -484,8 +527,11 @@ written for an incompatible release fails loudly instead of being misread:
 | Gate config (YAML) | `version` | 1 | Absent means 1; the major number is compared (`1` and `1.2` are accepted); another major version is refused. |
 | Gate result (JSON, `--json`) | `schema_version` | 1 | Written for tools that read the gate's result. |
 
-Additive changes (a new optional field) keep the version. A change that would
-make an older reader misread a file bumps it, and that release's notes say
+Additive changes (a new optional field) keep the version: repeated runs add
+`repeats`, `attempts` and `stats` to run reports (a single run's report is
+written exactly as before), the `repeats:` block to the gate config, and
+`flaky`, `repeats` and per-case attempt counts and p-values to the gate
+result. A change that would make an older reader misread a file bumps it, and that release's notes say
 how to move: usually re-run the evals to regenerate reports and the baseline,
 and rewrite gate configs by hand. The trace store's table is created when
 missing; spans written by any release are read by the current one, and there

@@ -15,6 +15,26 @@ refuse versions they don't know:
 
 ## [Unreleased]
 
+### Added
+
+- Flaky-case detection. `aeg eval run --repeats N` runs every case N times;
+  the report keeps every attempt and records per-case pass counts, pass@k,
+  pass^k and the mean and variance of per-case metrics. `pass_rate` becomes
+  the share of attempts that passed, and repeated runs add `pass_at_k` and
+  `pass_all_k`. A single run writes the same JSON as before, and older
+  reports load and compare unchanged.
+- The gate tells flaky cases from regressions when the run and the baseline
+  both have repeats: a case regresses only when a one-sided Fisher exact test
+  finds it fails significantly more often (`repeats.alpha`, default 0.05).
+  Flaky and newly flaky cases are listed apart and warn or block per
+  `repeats.flaky`; under `warn`, cases flaky in both runs are left out of
+  the gate's metrics.
+- The PR comment and `aeg gate run` output show pass@k and pass^k, each
+  regressed case's pass counts and p-value, and a flaky-cases section.
+- `aeg scenario run --repeats N`, and seeded flakiness for the scripted
+  model (`AEG_AGENT_MODEL=scripted:flake=0.2,seed=7`).
+- `aeg.eval.attempt` on the root span of each attempt of a repeated case.
+
 ## [0.1.0] - unreleased
 
 The first release: tracing, evals, a release gate and a fix loop for LLM

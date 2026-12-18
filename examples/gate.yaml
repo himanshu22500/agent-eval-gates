@@ -54,3 +54,15 @@ block_on_new_failures: true
 # block, and they are left out of the metrics above. Keep this list short and
 # fix what is on it.
 quarantine: []
+
+# Runs made with `aeg eval run --repeats N`, when the baseline was made with
+# repeats too. A case counts as regressed only when it fails significantly
+# more often than in the baseline: a one-sided Fisher exact test on its
+# passed and failed attempts gives p <= alpha (or it passed every attempt
+# before and fails every attempt now). A case that fails some attempts
+# without being significantly worse is flaky: `warn` lists it in the report
+# without blocking, `fail` blocks the merge. With one attempt per case on
+# either side, this block changes nothing.
+repeats:
+  alpha: 0.05
+  flaky: warn

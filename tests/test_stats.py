@@ -111,3 +111,13 @@ def test_min_failures_flagged_is_the_tests_resolution():
     assert min_failures_flagged(5, 0.05) == 4
     assert min_failures_flagged(5, 0.10) == 3
     assert min_failures_flagged(10, 0.05) == 4
+
+
+@pytest.mark.parametrize(
+    ("alpha", "row"),
+    [(0.05, [3, 4, 4, 4, 4, 4, 5]), (0.10, [3, 3, 3, 3, 3, 4, 4])],
+)
+def test_the_resolution_table_in_the_docs(alpha, row):
+    # docs/architecture.md, "The test's resolution".
+    attempts = [3, 4, 5, 6, 8, 10, 20]
+    assert [min_failures_flagged(n, alpha) for n in attempts] == row

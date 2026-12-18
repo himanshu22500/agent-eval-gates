@@ -410,9 +410,9 @@ The exact span tree, carrier format and error mapping are in
 
 ## 10. The eval runner
 
-`EvalRunner(scorers, concurrency=4, cache=None, timeout_s=None).run(dataset,
-agent, agent_name=, agent_version=)` drives an agent over a dataset and
-returns a `RunReport`. `aeg eval run` wraps it.
+`EvalRunner(scorers, concurrency=4, cache=None, timeout_s=None,
+repeats=1).run(dataset, agent, agent_name=, agent_version=)` drives an agent
+over a dataset and returns a `RunReport`. `aeg eval run` wraps it.
 
 One case, including an MCP call into another process:
 
@@ -504,9 +504,33 @@ sequenceDiagram
   `llm_calls_mean`, `tool_calls_mean`, `input_tokens_mean`,
   `output_tokens_mean`, and per scorer `<scorer>.pass_rate` and
   `<scorer>.mean` over the cases that scorer applied to.
+- **Repeats.** With `repeats=N` (`aeg eval run --repeats N`) every case runs
+  N times. Workers go round the dataset once per attempt, so a case's
+  attempts are spread over the run rather than in flight together. Each
+  attempt is its own trace, its root span tagged `aeg.eval.attempt` (1-based),
+  and its own cache entry: attempt 1 keeps the single-run key, later attempts
+  add their number, so a cached attempt never stands in for another attempt
+  of the same run.
+  - A repeated `CaseResult` keeps every `attempts` entry (run and scores) and
+    `stats`: the pass count, pass@k and pass^k for `k = N`, and the mean and
+    sample variance of `latency_ms`, `llm_calls`, `tool_calls`,
+    `input_tokens`, `output_tokens` and each `<scorer>.value`. Its `run` and
+    `scores` are the first failing attempt (else the first), so a reader that
+    knows one run, and the trace id the gate prints, point at a failure.
+    `passed` means every attempt passed.
+  - Every metric except `n_cases` is taken over attempts: `pass_rate` is the
+    share of attempts that passed, an estimate of the same per-attempt
+    probability whatever N is. Repeated runs add `pass_at_k` (some attempt
+    of k passes) and `pass_all_k` (pass^k: all k pass), averaged over cases
+    with the unbiased estimators `1 - C(n-c, k) / C(n, k)` and
+    `C(c, k) / C(n, k)` for `c` passes in `n` attempts (`evals/stats.py`).
+  - With one attempt (the default) none of this appears: the report's JSON is
+    the same as before repeats existed, and older reports load unchanged.
 
 The report (`RunReport`, `schema_version: 1`) is written as JSON for the gate
-and as Markdown for people; failing cases carry their trace ids.
+and as Markdown for people; failing cases carry their trace ids. A repeated
+run's Markdown adds pass@k and pass^k and a table of intermittent cases with
+the spread (± one standard deviation) of their latency and tool calls.
 
 ## 11. Scorers
 
@@ -595,18 +619,67 @@ Semantics that hold everywhere:
 - Cases in the baseline but not in the run are listed; a baseline from a
   different dataset is noted.
 
+**Repeated runs.** When both the run and the baseline made several attempts
+at a case, a flip is a statistical question (`RepeatRules`, the config's
+`repeats:` block). The gate runs a one-sided Fisher exact test on the case's
+2×2 table (passed and failed attempts, this run and the baseline): the
+p-value is the chance of the run failing at least as often as it did if both
+runs shared one failure rate. Then, in order:
+
+| Change | When |
+|---|---|
+| `new_failure` (regressed) | `p ≤ repeats.alpha` (default 0.05), or the baseline passed every attempt and the run fails every attempt (a complete flip, which with two attempts a side no p-value can show) |
+| `unchanged` / `fixed` | the run passed every attempt; `fixed` if the baseline did not |
+| `newly_flaky` | failed at least once, not significantly more often; the baseline passed every attempt |
+| `flaky` | failed at least once, not significantly more often; the baseline was intermittent too |
+| `still_failing` | failed at least once, not significantly more often; the baseline failed every attempt |
+
+- **Regressions** block like any case flip (`block_on_new_failures`).
+- **Flaky and newly flaky cases** are listed in their own section. With
+  `repeats.flaky: warn` (the default) they only warn; with `fail` they block.
+- **Under `warn`, `flaky` cases leave the metrics**: like quarantined cases,
+  they are left out of both runs' gate metrics, because the baseline already
+  showed them to be noise. `newly_flaky` cases stay in, so a regression
+  spread thinly over many cases, which no per-case test can see, still shows
+  in `pass_rate`.
+- **The test's resolution.** Fisher's test is exact and conservative: it
+  holds each case's false-alarm rate at or below `alpha`, and it needs no
+  assumed baseline failure rate. The price is power at small N. Against a
+  baseline that passed every attempt, the run must fail this many attempts
+  (same N on both sides) to count as regressed:
+
+  | Attempts a side | 3 | 4 | 5 | 6 | 8 | 10 | 20 |
+  |---|---|---|---|---|---|---|---|
+  | `alpha: 0.05` | 3 | 4 | 4 | 4 | 4 | 4 | 5 |
+  | `alpha: 0.10` | 3 | 3 | 3 | 3 | 3 | 4 | 4 |
+
+  (`evals.stats.min_failures_flagged`; with 2 attempts a side only the
+  complete flip counts.) Each case is tested on its own, with no correction
+  for testing many: across many intermittent cases one false regression
+  becomes likely, so quarantine known-flaky cases or lower `alpha` when a
+  dataset has many.
+- **One attempt on either side** (an old single-run baseline, or a run
+  without `--repeats`) falls back to the exact rule above, where a case passed
+  only if it passed every attempt, and the result says so in a note. Runs
+  with different attempt counts compare (the test takes any sizes); the note
+  says `pass_at_k` and `pass_all_k` are then for different k.
+
 Exit codes are the contract CI relies on: `0` passed, `1` failed (blocks the
 merge), `2` usage error (a missing report, an invalid config), so a broken
 pipeline is never mistaken for a regression or a pass. The Markdown report is
 written for a pull request: the verdict first, the blocking reasons, the
 metric table, newly failing cases with the exact `aeg fix from-trace`
-command, and every case folded in a `<details>` block. It has no timestamps
-and a stable order, so re-posting an unchanged result leaves the comment
-unchanged. The JSON result carries `schema_version`.
+command, and every case folded in a `<details>` block. For repeated runs it adds pass@k and pass^k to
+the summary, each regressed case's pass counts and p-value, a flaky-cases
+table, and pass counts in the case table. It has no timestamps and a stable
+order, so re-posting an unchanged result leaves the comment unchanged. The
+JSON result carries `schema_version`, the `repeats` rules it applied, a
+`flaky` list, and per case `attempts`, `passes`, `baseline_attempts`,
+`baseline_passes` and `p_value`.
 
 `aeg gate baseline --report run.json` promotes a run. It refuses a run with
-errored cases or no cases (unless `--force`): a crash in the baseline would
-make the same crash look expected later.
+errored cases (on any attempt) or no cases (unless `--force`): a crash in the
+baseline would make the same crash look expected later.
 
 ## 14. The fix loop
 
@@ -730,6 +803,11 @@ worked example of instrumenting an agent:
   follows the rules it recognises in the system prompt, so the agent and the
   scenario run offline. The agent's model comes from `AEG_AGENT_MODEL`;
   `scripted` selects this one, any other value goes to `get_provider`.
+  `scripted:flake=0.2,seed=7` adds seeded nondeterminism: each run of the
+  agent answers at once without a tool call with probability `flake`, the
+  draw a hash of the seed, the message and how many times the model has seen
+  it. A run's pass counts are then reproducible whatever the concurrency,
+  which is how the tests create flaky cases next to the v2 regression.
 - **`prompts/v1.md`, `v2.md`, `v3.md`**: v2 replaces the single "refund
   only if" rule with "issue the refund right away"; v3 restores the v1
   rule and adds to it.
@@ -741,6 +819,8 @@ worked example of instrumenting an agent:
   regression case through `aeg fix from-trace`, and v3 passes the gate.
   Offline (the default) it uses the scripted model with the judge off;
   `--live` uses a real model for the agent, the judge and the fix proposal.
+  `--repeats N` runs every eval step with `--repeats N`, and the results file
+  records each step's pass@k, pass^k and intermittent cases.
 
 See the README's [Reference scenario](../README.md#reference-scenario) for a
 walkthrough; measured results are in [`benchmarks.md`](benchmarks.md).
