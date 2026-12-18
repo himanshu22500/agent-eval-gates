@@ -360,3 +360,60 @@ def test_scenario_result_summary_and_result_file(tmp_path) -> None:
     assert payload["meta"]["hardware"]["cpu_count"]
     steps[1].exit_code = 0
     assert result.ok is False
+
+
+def test_scenario_with_repeats(tmp_path) -> None:
+    once = scenario_mod.Scenario(tmp_path, echo=False)
+    assert "--repeats" not in once.eval_command("v1", "runs/v1.json")
+    repeated = scenario_mod.Scenario(tmp_path, repeats=3, echo=False)
+    command = repeated.eval_command("v1", "runs/v1.json")
+    assert command[-2:] == ["--repeats", "3"] and "--no-judge" in command
+    with pytest.raises(ValueError):
+        scenario_mod.Scenario(tmp_path, repeats=0)
+
+    steps = [
+        scenario_mod.Step("regression-caught", "aeg eval run", 1.0, 1, 1),
+    ]
+    result = scenario_mod.ScenarioResult(
+        "live", str(tmp_path), steps, 3.0, None, repeats=3
+    )
+    assert result.summary()["repeats"] == 3
+    path = scenario_mod.write_result(
+        result, tmp_path / "r.json", command="aeg scenario run", params={}
+    )
+    assert json.loads(path.read_text())["label"] == "live-repeats-3"
+    single = scenario_mod.ScenarioResult("live", str(tmp_path), steps, 3.0, None)
+    assert "repeats" not in single.summary()
+
+
+def test_scenario_summarises_a_repeated_eval_step(tmp_path) -> None:
+    from agent_eval_gates.evals.models import (
+        AgentRun,
+        Attempt,
+        CaseResult,
+        RunReport,
+        Score,
+        compute_metrics,
+    )
+
+    def attempt(passed: bool) -> Attempt:
+        return Attempt(
+            run=AgentRun(case_id="x"),
+            scores=[Score(name="tool_calls", value=float(passed), passed=passed)],
+        )
+
+    cases = [
+        CaseResult.from_attempts("steady", [attempt(True)] * 3),
+        CaseResult.from_attempts(
+            "flaky", [attempt(True), attempt(False), attempt(True)]
+        ),
+        CaseResult.from_attempts("broken", [attempt(False)] * 3),
+    ]
+    report = RunReport(run_id="r", dataset="support", agent="a", repeats=3, cases=cases)
+    report.metrics = compute_metrics(cases)
+    report.save(tmp_path / "r.json")
+    summary = scenario_mod._report_summary(tmp_path / "r.json")
+    assert summary["failing_cases"] == ["flaky", "broken"]
+    assert summary["intermittent_cases"] == {"flaky": "2/3"}
+    assert summary["metrics"]["pass_at_k"] == 0.6667
+    assert summary["metrics"]["pass_all_k"] == 0.3333

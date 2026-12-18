@@ -18,7 +18,10 @@ or CI job would, and is timed:
 
 Offline (the default) the agent uses ``ScriptedSupportModel`` and the judge
 is off, so the scenario is deterministic and runs in CI. ``live=True`` uses a
-real model for the agent, the judge and the fix proposal.
+real model for the agent, the judge and the fix proposal. ``repeats`` runs
+every eval step with ``--repeats N``: the gate then judges each case by its
+pass counts, so a live run measures which cases are flaky and whether the v2
+regression still stands out from that noise.
 """
 
 from __future__ import annotations
@@ -75,6 +78,7 @@ class ScenarioResult:
     steps: list[Step]
     total_s: float
     trace_id: str | None
+    repeats: int = 1
 
     @property
     def ok(self) -> bool:
@@ -88,8 +92,10 @@ class ScenarioResult:
             s.name: s.exit_code for s in self.steps if s.name.startswith("gate")
         }
         caught = self.step("regression-caught")
+        repeats = {"repeats": self.repeats} if self.repeats > 1 else {}
         return {
             "mode": self.mode,
+            **repeats,
             "ok": self.ok,
             "total_s": round(self.total_s, 2),
             "gate_exit_regression": gate_exit.get("gate-blocks"),
@@ -126,13 +132,17 @@ def prepare_workdir(workdir: Path) -> None:
 def _report_summary(path: Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     metrics = data.get("metrics", {})
+    cases = data.get("cases", [])
+    # With repeats, run and scores are a failing attempt whenever one failed.
     failing = [
         c["case_id"]
-        for c in data.get("cases", [])
+        for c in cases
         if c["run"].get("error") or not all(s["passed"] for s in c.get("scores", []))
     ]
     keep = (
         "pass_rate",
+        "pass_at_k",
+        "pass_all_k",
         "tool_calls.pass_rate",
         "judge.mean",
         "n_cases",
@@ -140,10 +150,18 @@ def _report_summary(path: Path) -> dict[str, Any]:
         "latency_p50_ms",
         "latency_p95_ms",
     )
-    return {
+    summary: dict[str, Any] = {
         "metrics": {k: round(metrics[k], 4) for k in keep if k in metrics},
         "failing_cases": failing,
     }
+    stats = {c["case_id"]: c["stats"] for c in cases if c.get("stats")}
+    if stats:
+        summary["intermittent_cases"] = {
+            case_id: f"{s['passes']}/{s['attempts']}"
+            for case_id, s in stats.items()
+            if 0 < s["passes"] < s["attempts"]
+        }
+    return summary
 
 
 def _refund_issued(store: Path, trace_id: str) -> bool:
@@ -168,13 +186,17 @@ class Scenario:
         model: str = "claude-code:claude-opus-5-5",
         judge_model: str = "claude-code:claude-opus-5-5",
         concurrency: int = 4,
+        repeats: int = 1,
         echo: bool = True,
     ) -> None:
+        if repeats < 1:
+            raise ValueError("repeats must be at least 1")
         self.workdir = workdir.resolve()
         self.live = live
         self.model = model
         self.judge_model = judge_model
         self.concurrency = concurrency
+        self.repeats = repeats
         self.echo = echo
         self.steps: list[Step] = []
         self.env = {
@@ -251,6 +273,8 @@ class Scenario:
         ]
         if not self.live:
             args.append("--no-judge")
+        if self.repeats > 1:
+            args += ["--repeats", str(self.repeats)]
         return self._aeg(*args)
 
     def gate_command(self, report: str, markdown: str) -> list[str]:
@@ -365,6 +389,7 @@ class Scenario:
             steps=self.steps,
             total_s=time.perf_counter() - started,
             trace_id=trace_id,
+            repeats=self.repeats,
         )
 
 
@@ -410,9 +435,12 @@ def write_result(
 ) -> Path:
     from agent_eval_gates import __version__
 
+    label = result.mode
+    if result.repeats > 1:
+        label += f"-repeats-{result.repeats}"
     payload = {
         "benchmark": "scenario",
-        "label": result.mode,
+        "label": label,
         "command": command,
         "params": params,
         "results": result.summary(),

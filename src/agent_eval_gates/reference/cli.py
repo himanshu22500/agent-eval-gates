@@ -72,6 +72,14 @@ def run(
         Path | None, typer.Option(help="Write timings and outcomes as JSON here.")
     ] = None,
     concurrency: Annotated[int, typer.Option(min=1, help="Eval cases at once.")] = 4,
+    repeats: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            help="Run every eval case N times (`aeg eval run --repeats`), so "
+            "the gate tells flaky cases from regressions.",
+        ),
+    ] = 1,
     model: Annotated[
         str, typer.Option(help="Agent and fix model (--live).")
     ] = DEFAULT_MODEL,
@@ -88,6 +96,7 @@ def run(
         model=model,
         judge_model=judge_model,
         concurrency=concurrency,
+        repeats=repeats,
     )
     result = scenario.execute()
     typer.echo(f"total {result.total_s:.2f}s; workdir {result.workdir}")
@@ -102,6 +111,7 @@ def run(
                 "concurrency": concurrency,
                 "model": model if live else "scripted",
                 "judge_model": judge_model if live else None,
+                **({"repeats": repeats} if repeats > 1 else {}),
             },
         )
         typer.echo(f"wrote {path}")
