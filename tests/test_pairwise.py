@@ -7,6 +7,7 @@ import pytest
 from agent_eval_gates.evals.cache import KVCache
 from agent_eval_gates.evals.models import (
     AgentRun,
+    Attempt,
     Case,
     CaseResult,
     Dataset,
@@ -214,3 +215,37 @@ async def test_nothing_judged():
     )
     assert result.judged == 0 and result.win_rate_b == 0.0 and result.skipped == 1
     assert "n/a (none judged)" in to_markdown(result)
+
+
+async def test_a_repeated_case_is_judged_by_its_first_attempt():
+    def repeated(case_id: str, *outputs: str) -> CaseResult:
+        return CaseResult.from_attempts(
+            case_id,
+            [
+                Attempt(run=AgentRun(case_id=case_id, output=o, error=e))
+                for o, e in ((o, None if o else "RuntimeError: boom") for o in outputs)
+            ],
+        )
+
+    data = Dataset(name="support", cases=[Case(id="c", input="q")])
+    # A's second attempt failed, so its shown run is that failure; the judge
+    # still sees A's first attempt.
+    a = RunReport(
+        run_id="a",
+        dataset="support",
+        agent="s",
+        repeats=2,
+        cases=[repeated("c", "Refunds within 30 days.", "")],
+    )
+    b = RunReport(
+        run_id="b",
+        dataset="support",
+        agent="s",
+        repeats=2,
+        cases=[repeated("c", "Ask support.", "Ask support.")],
+    )
+    assert a.cases[0].run.error is not None
+    provider = FakeProvider(prefers("30 days"))
+    result = await compare_reports(data, a, b, PairwiseJudge(provider))
+    assert result.wins_a == 1 and result.cases[0].winner == "a"
+    assert len(provider.calls) == 2

@@ -8,7 +8,9 @@ keeps both orders' raw answers, so agreement studies can measure the bias
 itself (how often "first" wins regardless of content).
 
 ``compare_reports`` runs this over two eval runs of the same dataset and
-reports B's win rate against A: ``(wins_b + 0.5 * ties) / judged``.
+reports B's win rate against A: ``(wins_b + 0.5 * ties) / judged``. A case
+run with ``--repeats`` is judged by its first attempt, a sample that does not
+depend on how the attempts turned out.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from agent_eval_gates.evals.cache import KVCache, cache_key
-from agent_eval_gates.evals.models import CaseResult, Dataset, RunReport
+from agent_eval_gates.evals.models import AgentRun, CaseResult, Dataset, RunReport
 from agent_eval_gates.evals.report import agent_label
 from agent_eval_gates.evals.scorers import extract_json, render_value
 from agent_eval_gates.llm.base import BaseProvider, LLMResponse
@@ -205,31 +207,41 @@ class PairwiseReport(BaseModel):
         return self.wins_a + self.wins_b + self.ties
 
 
-def _failed(result: CaseResult) -> bool:
-    return result.run.error is not None and result.run.output is None
+def _judged_run(result: CaseResult) -> AgentRun:
+    """The run to compare: the first attempt.
+
+    A repeated case's ``run`` is its first *failing* attempt; judging that
+    would tilt the comparison against whichever side was retried more.
+    """
+    return result.all_attempts[0].run
+
+
+def _failed(run: AgentRun) -> bool:
+    return run.error is not None and run.output is None
 
 
 async def _compare_case(
     case_id: str,
     case_input: Any,
     rubric: str | None,
-    a: CaseResult,
-    b: CaseResult,
+    a_result: CaseResult,
+    b_result: CaseResult,
     judge: PairwiseJudge,
 ) -> PairwiseCaseResult:
+    a, b = _judged_run(a_result), _judged_run(b_result)
     # A run that produced nothing loses without a model call.
     if _failed(a) and _failed(b):
         return PairwiseCaseResult(case_id=case_id, winner="tie", note="both failed")
     if _failed(a):
         return PairwiseCaseResult(
-            case_id=case_id, winner="b", note=f"A failed: {a.run.error}"
+            case_id=case_id, winner="b", note=f"A failed: {a.error}"
         )
     if _failed(b):
         return PairwiseCaseResult(
-            case_id=case_id, winner="a", note=f"B failed: {b.run.error}"
+            case_id=case_id, winner="a", note=f"B failed: {b.error}"
         )
     try:
-        verdict = await judge.compare(case_input, a.run.output, b.run.output, rubric)
+        verdict = await judge.compare(case_input, a.output, b.output, rubric)
     except Exception as exc:  # noqa: BLE001 - one failed case, not a failed report
         return PairwiseCaseResult(case_id=case_id, error=f"{type(exc).__name__}: {exc}")
     note = "orders disagreed (position bias)" if verdict.position_bias else ""

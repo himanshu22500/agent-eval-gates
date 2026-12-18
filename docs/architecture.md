@@ -576,7 +576,9 @@ keeps both raw answers and both reasons, so the bias itself can be measured.
 with the case's rubric, else the given one, else a default. A run that
 errored without output loses without a model call (both failed: a tie).
 B's win rate is `(wins_b + 0.5 × ties) / judged`; errors and cases missing
-from either run are counted separately and not judged.
+from either run are counted separately and not judged. A case run with
+`--repeats` is judged by its first attempt, not the failing attempt its
+report shows, so retries cannot tilt the comparison.
 
 ## 13. The release gate
 
