@@ -56,7 +56,10 @@ tests don't catch:
 3. **Release gate.** `aeg gate run` compares a run against a stored baseline
    with per-metric thresholds (absolute and relative), flags every case that
    used to pass, exits non-zero to block a merge, and writes a PR comment. A
-   reusable GitHub Action ([`action.yml`](action.yml)) posts it.
+   reusable GitHub Action ([`action.yml`](action.yml)) posts it. With
+   repeated runs (`aeg eval run --repeats N`) it tells noise from
+   regressions: a case regresses only when it fails significantly more often
+   than in the baseline, and flaky cases are reported apart.
 4. **Fix loop.** From a failing trace id: pull the trace → build a regression
    case (input + expected properties) into the dataset → optionally draft a
    fix proposal with an LLM → the gate confirms the fix and catches anything it
@@ -103,6 +106,23 @@ aeg traces list --errors && aeg traces show <trace-id>                      # or
 aeg fix from-trace <trace-id> --dataset evals/support.yaml \
     --expect-tool lookup_order --forbid-tool issue_refund --propose
 ```
+
+One run per case cannot tell a flaky case from a regression. Run each case
+several times, for the baseline too, and the gate judges pass counts instead:
+
+```bash
+aeg eval run --dataset evals/support.yaml --agent my_pkg.agent:support \
+    --repeats 5 --out runs/current.json                                     # every case 5 times
+```
+
+The report records every attempt, per-case pass counts, pass@k and pass^k,
+and the spread of each case's latency and tool calls. The gate counts a case
+as regressed only when a one-sided Fisher exact test finds it fails
+significantly more often than in the baseline, and lists cases that fail
+intermittently as flaky; the gate config's `repeats:` block sets the
+significance level and whether flaky cases warn or block (see
+[operations](docs/operations.md#flaky-cases-repeated-runs)). Baselines made
+without `--repeats` keep working under the exact rule.
 
 The agent can be any callable, or an async context manager that yields one
 (for an agent that holds an MCP session). See
@@ -234,10 +254,12 @@ More, with the reasoning, in [`docs/decisions.md`](docs/decisions.md).
 - [x] Reference agent + regression scenario (offline in CI, live via `claude -p`)
 - [x] Measured numbers: tracing overhead, runner throughput, store
       concurrency, judge-human agreement, scenario timings
+- [x] Flaky-case detection: repeated runs, pass@k / pass^k, and a per-case
+      significance test in the gate
 - [ ] First PyPI release
 - Next (see [`ROADMAP.md`](ROADMAP.md)): online sampling of production traces
-  into evals, flaky-case detection across repeated runs, judge calibration
-  over time, cost/latency budgets in the PR comment, an OTLP receiver.
+  into evals, judge calibration over time, cost/latency budgets in the PR
+  comment, an OTLP receiver.
 
 ## Contributing
 

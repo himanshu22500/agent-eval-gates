@@ -20,14 +20,15 @@ dataset format, one gate, one loop from failure to test.
 
 ## Scope today
 
-See the README roadmap for what has landed.
+See the README roadmap for what has landed. Most recently: flaky-case
+detection (`aeg eval run --repeats N`, pass@k / pass^k, and a gate that
+counts a case as regressed only when it fails significantly more often than
+in the baseline).
 
 ## Next useful work
 
 - Online sampling: pull a share of production traces into a review queue and
   let a judge pre-label them.
-- Flaky-case detection: run each case N times and report pass@k / variance,
-  so the gate can tell noise from regressions.
 - Judge calibration: track judge agreement with human labels over time and
   warn when a rubric drifts.
 - Cost and latency budgets as first-class gate metrics in the PR comment.

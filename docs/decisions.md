@@ -2,6 +2,50 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-18 — Repeated runs: a case regresses only when it fails significantly more often
+
+`aeg eval run --repeats N` runs every case N times. A repeated case keeps
+every attempt; its `passed` means every attempt passed, and its `run` and
+`scores` are the first failing attempt, so readers that know one run, and
+the fix command the gate prints, point at a failure. `pass_rate` is the
+share of *attempts* that passed: it estimates the same per-attempt
+probability for any N, so it stays comparable with single-run baselines.
+`pass_at_k` and `pass_all_k` (pass^k) are added only for repeated runs, and
+a single run writes exactly the JSON earlier releases wrote, so the report
+format keeps `schema_version: 1`.
+
+With several attempts at a case in both the run and the baseline, the gate
+runs a **one-sided Fisher exact test** on the case's passed and failed
+attempts and counts it as regressed at `p <= repeats.alpha` (default 0.05).
+Fisher's test was chosen over a binomial test against the baseline's
+observed failure rate because it treats both runs as samples: a binomial
+test would read 5 of 5 baseline passes as a failure rate of exactly 0 and
+flag any single failure. It is exact for small samples, needs no SciPy, and
+holds each case's false-alarm rate at or below `alpha`. The cost is power at
+small N (with 5 attempts a side and a clean baseline, 4 failures are needed;
+with 2, none suffices), so a complete flip, every baseline attempt passing
+and every attempt failing now, is always a regression. Cases are tested one
+by one with no multiple-comparison correction, which would cost the little
+power small N leaves; the docs say to quarantine known-flaky cases or lower
+`alpha` when a dataset has many.
+
+A case that failed at least once without being significantly worse is
+**flaky** when the baseline was intermittent too, and **newly flaky** when
+the baseline passed every attempt; `repeats.flaky` makes both `warn`
+(default) or `fail`. Under `warn`, flaky cases are left out of both runs'
+gate metrics like quarantined ones, because the baseline already showed them
+to be noise; otherwise the default `pass_rate: {max_drop: 0.0}` would block
+on them and `warn` would mean nothing. Newly flaky cases stay in the
+metrics: one per-case test cannot see a regression spread thinly over many
+cases, and the aggregate rules can. When either run made one attempt at a
+case, the exact rule applies (a case passed only if it passed every
+attempt), so baselines made before repeats existed still gate unchanged.
+
+The reference agent's scripted model takes seeded flakiness
+(`scripted:flake=0.2,seed=7`), drawn from a hash of the seed, the message
+and the run number, so tests create flaky and truly regressed cases
+deterministically whatever the concurrency.
+
 ## 2026-12-07 — File formats carry a schema version
 
 Datasets and run reports carry `schema_version` (1), gate configs `version`
