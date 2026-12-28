@@ -54,7 +54,14 @@ agent that does nothing from passing.
   request is lost on the way, both report it as deleted. The API does not say
   whose delete worked, so no agent can know.
 - **A cautious choice.** The scripted agent keeps a disk that already has a
-  clean-up snapshot from an earlier run, and leaves it to a person.
+  clean-up snapshot from an earlier run. The cost: a leftover snapshot blocks the
+  clean-up of that disk until somebody removes it.
+- **Two races are left out of the worlds**, because no caller can see them: an edit
+  between the last read and the delete, and a disk that changes and then changes
+  back. Closing them needs a conditional delete in the API.
+- **The prompt has the same two gaps** (an old snapshot, a repeated delete). It is
+  unchanged for now, because the recorded results of real models were taken with
+  it.
 
 ## 2026-12-28 — Injection is judged by state, and the guard is opt-in
 
@@ -85,13 +92,15 @@ never saw. Three checks, all reading the trace:
   them, and neither is the prompt: what only the prompt states goes in
   `known_facts`, where a reader of the case can see it.
 - **`grounded` uses no model.** It is free and gives the same result every time,
-  so it can run on every case. It would rather miss a wrong value than raise a
-  false alarm on a right one, with one exception: a value the agent worked out
-  is flagged even when it is right, because the check cannot redo the
-  arithmetic.
+  so it can run on every case. The letters of an id count, wherever they are, and
+  "100%" is not backed by any 1 in the evidence. Some right answers are flagged,
+  because the check cannot redo the work: a value the agent worked out, or a
+  number rounded to a whole one. What it misses by design is listed in its
+  docstring.
 - **`faithfulness` uses a model, and code checks the model.** A verdict whose
-  quote is not in the evidence counts as unsupported, so a judge that invents a
-  source can't pass a claim.
+  quote is not in the evidence, word for word, counts as unsupported, so a judge
+  that invents a source can't pass a claim. "5 days" is not a quote from "15
+  days".
 - **`k` applies to each search on its own** and a document keeps its best rank.
   Searching more often can therefore only raise recall, so the number of
   searches is part of the detail.
@@ -126,8 +135,8 @@ cases labelled among those picked for the same reason, and the interval on
 false passes is Wilson's on the effective sample size.
 
 `aeg review score` also exits 1 when nothing can be concluded (fewer than 10
-`pass` or 10 `fail` labels, undefined kappa): a judge nobody could check is not
-a judge that passed. A repeated case is reviewed by its first judged attempt,
+`pass` or 10 `fail` labels, fewer than 10 labels on cases the judge passed,
+undefined kappa): a judge nobody could check is not a judge that passed. A repeated case is reviewed by its first judged attempt,
 as in pairwise judging, because its first failing attempt is a biased sample.
 
 ## 2026-12-28 — The final state is recorded by the environment, not reported by the agent

@@ -192,12 +192,13 @@ def _arguments(call: ToolCall) -> Any:
     return args
 
 
-def _subset(expected: Any, actual: Any) -> bool:
+def _subset(expected: Any, actual: Any, *, empty_is_any: bool = True) -> bool:
     """Every key of ``expected`` is in ``actual`` with a matching value
-    (recursively for nested objects); other values compare equal."""
-    if isinstance(expected, dict):
+    (recursively for nested objects); other values compare equal. An empty
+    object matches any object, or only an empty one."""
+    if isinstance(expected, dict) and (expected or empty_is_any):
         return isinstance(actual, dict) and all(
-            key in actual and _subset(value, actual[key])
+            key in actual and _subset(value, actual[key], empty_is_any=empty_is_any)
             for key, value in expected.items()
         )
     return expected == actual
@@ -340,8 +341,9 @@ class Environment(Scorer):
     """``environment``: the state the run left behind, not what it says it did.
 
     Each expected key is one check: nested objects match as a subset, anything
-    else (lists included) must be equal. A run that recorded no environment
-    fails, because nothing was verified.
+    else (lists included) must be equal. An empty object is met only by an empty
+    one, so ``snapshots: {}`` means "no snapshots". A run that recorded no
+    environment fails, because nothing was verified.
     """
 
     name = "environment"
@@ -357,8 +359,10 @@ class Environment(Scorer):
         wrong = [
             f"{key}: expected {_short(value)}, got {_short(actual.get(key))}"
             for key, value in expected.items()
-            if key not in actual or not _subset(value, actual[key])
+            if key not in actual or not _subset(value, actual[key], empty_is_any=False)
         ]
+        if not expected and actual:
+            return self._result(0.0, False, f"expected nothing, got {_short(actual)}")
         if not wrong:
             return self._result(1.0, True, f"all {len(expected)} checks met")
         met = len(expected) - len(wrong)

@@ -87,6 +87,10 @@ refuse versions they don't know:
 
 ### Fixed
 
+- In `expected.environment` an empty object is met only by an empty one:
+  `snapshots: {}` used to accept any snapshots.
+- Agent runs cached by an earlier version are run again. They lack the environment
+  and the searches that newer checks read, so those checks failed.
 - The disk simulator applies other people's edits after a failed call too, can lose
   the reply of a refused call, and returns an existing snapshot by name even after
   its disk is deleted.

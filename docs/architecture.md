@@ -548,7 +548,7 @@ Scorer names are the metric prefixes, so they are stable.
 | `RegexMatch` (`regex`) | `output_regex` | `re.search` matches (`.` spans lines) | 1 or 0 |
 | `JSONSchemaValid` (`json_schema`) | `json_schema` | the output, or the JSON in it (also inside a ```json fence), validates (draft 2020-12) | 1 or 0 |
 | `ToolCalls` (`tool_calls`) | `tools`, `forbidden_tools` or `max_tool_calls` | every expected call present (with the given argument subset), the order holds (`exact`, `in_order`, `any_order`), no forbidden tool, at most `max_tool_calls` | share of checks met |
-| `Environment` (`environment`) | `environment` | every expected key of the state the run recorded with `set_environment` matches (objects as a subset, anything else equal); no recorded state fails | share of keys met |
+| `Environment` (`environment`) | `environment` | every expected key of the state the run recorded with `set_environment` matches (objects as a subset, an empty object only an empty one, anything else equal); no recorded state fails | share of keys met |
 | `RetrievalRecall` (`retrieval`) | `relevant_documents`, `retrieval_k` | every listed document is in the first `k` results of some search the run made; a run without a search fails | recall@k |
 | `Grounded` (`grounded`) | `grounded`, `known_facts` | every number, date, time and id in the answer is in the evidence: the input, tool results, retrieved text, known facts. Code only | share of values found |
 | `Faithfulness` (`faithfulness`) | `faithfulness`, `known_facts` | nothing in the answer is contradicted, and the share of supported claims is at least the given one; a claim counts only with a quote that code finds in the evidence | share of claims supported |

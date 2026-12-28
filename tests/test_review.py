@@ -415,8 +415,22 @@ def test_the_limit_decides_when_there_are_enough_labels():
         # A person who passes everything can't show that the judge finds failures.
         (
             dict.fromkeys([*(f"f{n}" for n in range(12)), "p0"], "pass"),
-            ["too few labels: 0 fail, at least 10 needed"],
+            [
+                "too few labels: 0 fail, at least 10 needed",
+                "too few of the 12 cases the judge passed are labelled: 1, at least "
+                "10 needed",
+            ],
             0.0,
+        ),
+        # Enough labels of both kinds, but nearly all on the judge's failures.
+        (
+            {f"f{n}": "fail" for n in range(10)}
+            | dict.fromkeys(["f10", "f11", *(f"p{n}" for n in range(9))], "pass"),
+            [
+                "too few of the 12 cases the judge passed are labelled: 9, at least "
+                "10 needed"
+            ],
+            0.833333,
         ),
         # A whole group unlabelled: nobody looked for false passes.
         (

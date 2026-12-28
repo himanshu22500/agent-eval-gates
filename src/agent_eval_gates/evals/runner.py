@@ -74,7 +74,9 @@ from agent_eval_gates.tracing.tree import (
 
 T = TypeVar("T")
 
-RUN_NAMESPACE = "run"
+# A new name whenever a cached run records more than before: a run cached without
+# its searches or its environment would fail the checks that read them.
+RUN_NAMESPACE = "run-2"
 JUDGE_PURPOSE = "judge"
 
 

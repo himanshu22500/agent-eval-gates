@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from datetime import date
 from decimal import Decimal
 from typing import Any, NamedTuple
@@ -45,6 +46,11 @@ def _text(value: Any) -> str:
     """``value`` as text, with JSON's escaped line breaks and quotes undone."""
     if value is None:
         return ""
+    if isinstance(value, str) and value.lstrip()[:1] in ("{", "["):
+        # JSON in a string: read it, so that [100,200] is two numbers and not
+        # one, and "\\u20ac" is a euro sign.
+        with suppress(ValueError, RecursionError):
+            value = json.loads(value)
     if not isinstance(value, str):
         value = json.dumps(value, ensure_ascii=False, default=str)
     return value.replace("\\n", "\n").replace("\\t", "\t").replace('\\"', '"')
@@ -58,10 +64,20 @@ def evidence(case: Case, run: AgentRun) -> list[Passage]:
         found += [(source, call.result), (source, call.error)]
     for search in run.retrievals:
         source = f"search of {search.source}: {_short(search.query, 200)}"
-        found.append((source, search.documents))
+        found.append((source, _without_scores(search.documents)))
     found += [("known fact", fact) for fact in case.expected.known_facts]
     return [
         Passage(source, _text(value)) for source, value in found if value is not None
+    ]
+
+
+def _without_scores(documents: Any) -> Any:
+    """How well a document matched is not something it says."""
+    if not isinstance(documents, list):
+        return documents
+    return [
+        {k: v for k, v in d.items() if k != "score"} if isinstance(d, dict) else d
+        for d in documents
     ]
 
 
@@ -142,16 +158,31 @@ _MONTH = (
 _DAY = r"(\d{1,2})(?:st|nd|rd|th)?\b"
 _YEAR = r"(?:,?\s+(\d{4})\b)?"
 _DAY_RANGE = re.compile(rf"{_MONTH}\s+{_DAY}\s?[-–]\s?{_DAY}")
+_DAY_FIRST_RANGE = re.compile(rf"\b{_DAY}\s?[-–]\s?{_DAY}\s+{_MONTH}{_YEAR}")
 
-# Words with a number in them that are still quantities: 5kg, 30-day,
-# 7-to-10-day, mid-2026. Anything else (A1001, PN-55120) is an id.
-_AMOUNT = r"\d+[^\W\d_]*"
+# Words with a number in them that are still quantities: 5kg, 30-day, 7-to-10-day,
+# mid-2026. Any other mix of letters and three or more digits (A1001, 88120B,
+# inv-20418) is an id, and its letters count.
+_UNIT = (
+    r"(?:kg|mg|lbs?|oz|km|cm|mm|mi|ft|in|ml|sec|ms|us|ns|min|hrs?|px|[kmgt]i?b"
+    r"|[kmg]?hz|kwh?|mw|mah|dpi|usd|eur|gbp|inr|ppm)"
+)
+_AMOUNT = rf"(?i:\d+{_UNIT}|\d{{1,4}}[glmshdvwxp]|\d{{1,3}}(?:[kmbtcf]|mn|bn)|\d+)"
 _QUANTITY = re.compile(
-    rf"{_AMOUNT}(?:-(?:{_AMOUNT}|[^\W\d_]+))*"
-    rf"|[A-Z]?[a-z]+(?:-(?:{_AMOUNT}|[a-z]+))+"
+    rf"{_AMOUNT}(?:-(?:{_AMOUNT}|[A-Z]?[a-z]+))*"
+    rf"|(?i:mid|pre|post|early|late|sub|top|up|over|under|non)(?:-(?:{_AMOUNT}|[a-z]+))+"
+)
+# With one or two digits any word will do: Boeing-7, db-1.
+_SMALL_QUANTITY = re.compile(
+    r"\d+[^\W\d_]*(?:-(?:\d+[^\W\d_]*|[^\W\d_]+))*"
+    r"|[A-Z]?[a-z]+(?:-(?:\d+[^\W\d_]*|[a-z]+))+"
 )
 # "A1001-related" and "order-A1001" are about A1001.
-_ATTACHED = re.compile(r"^(?:[A-Z]?[a-z]+-)+|(?:-[a-z]+)+$")
+_ATTACHED = re.compile(
+    r"^(?:order|ticket|invoice|item|product|case|non|pre|post)-"
+    r"|-(?:related|specific|only|based|compatible|like|style|type)$",
+    re.IGNORECASE,
+)
 _MIN_ID_DIGITS = 3
 _SCALE = {"k": 1_000, "t": 1_000, "m": 1_000_000, "b": 1_000_000_000}
 
@@ -180,6 +211,11 @@ def _date(year: str | None, month: str, day: str) -> Readings | None:
     return ((int(year) if year else None, number, int(day)),)
 
 
+def _month_only(year: str, month: str) -> Readings | None:
+    found = _date(year, month, "1")
+    return tuple((y, m, None) for y, m, _ in found) if found else None
+
+
 def _day_or_month_first(match: re.Match[str]) -> Readings | None:
     first, second, year = match[1], match[3], match[4]
     both = (_date(year, first, second) or ()) + (_date(year, second, first) or ())
@@ -196,26 +232,29 @@ def _time(match: re.Match[str]) -> Readings | None:
 def _id(match: re.Match[str]) -> Readings | None:
     word = match.group()
     digits = sum(c.isdigit() for c in word)
-    if digits in (0, len(word)) or _QUANTITY.fullmatch(word):
+    if digits in (0, len(word)):
         return None
     if digits < _MIN_ID_DIGITS:
-        return ()
+        return None if _SMALL_QUANTITY.fullmatch(word) else ()
+    if _QUANTITY.fullmatch(word):
+        return None
     spellings = (word, _ATTACHED.sub("", word))
     return tuple(s.replace("-", "").casefold() for s in spellings)
 
 
 def _number(match: re.Match[str]) -> Readings:
-    """``(value, tolerance)`` pairs. A number written with decimals may be a
-    longer one rounded, so it is good to half of its last digit."""
+    """``(value, tolerance, is_share)`` for each reading. A number written with
+    decimals may be a longer one rounded, so it is good to half of its last
+    digit. A percentage is also a share: 5% is 0.05."""
     raw = re.sub(r"[^\d.]", "", match[1])
     places = len(raw.partition(".")[2])
     tolerance = Decimal(5).scaleb(-places - 1) if places else Decimal(0)
-    factors = [Decimal(1)]
+    factors = [(Decimal(1), False)]
     if match[2]:
-        factors.append(Decimal("0.01"))
+        factors.append((Decimal("0.01"), True))
     if match[3]:
-        factors.append(Decimal(_SCALE[match[3][0].lower()]))
-    return tuple((Decimal(raw) * f, tolerance * f) for f in factors)
+        factors.append((Decimal(_SCALE[match[3][0].lower()]), False))
+    return tuple((Decimal(raw) * f, tolerance * f, share) for f, share in factors)
 
 
 # Tried in this order. Each pattern takes what it recognises out of the text, so
@@ -239,6 +278,16 @@ _PATTERNS: list[
         "date",
         re.compile(rf"\b{_DAY}\s+(?:of\s+)?{_MONTH}{_YEAR}"),
         lambda m: _date(m[3], m[2], m[1]),
+    ),
+    (
+        "date",  # March 2027: a month without a day
+        re.compile(rf"{_MONTH}\s+(?:of\s+)?(\d{{4}})\b"),
+        lambda m: _month_only(m[2], m[1]),
+    ),
+    (
+        "date",
+        re.compile(r"(?<![\w-])(\d{4})-(0[1-9]|1[0-2])(?![\w-])"),
+        lambda m: _month_only(m[1], m[2]),
     ),
     (
         "date",
@@ -268,7 +317,7 @@ _PATTERNS: list[
     (
         "number",
         re.compile(
-            r"[$€£¥₹]?\s?(\d{1,3}(?:[,\u00a0\u202f]\d{2,3})*[,\u00a0\u202f]\d{3}"
+            r"[$€£¥₹]?\s?(\d{1,3}(?:[,\u00a0\u202f]\d{2,3}){0,6}[,\u00a0\u202f]\d{3}"
             r"(?!\d)(?:\.\d+)?|\d+(?:\.\d+)?)"
             r"(?:\s?(%|per\s?cent\b)|\s?(k|thousand|mn?|million|bn?|billion)\b)?",
             re.IGNORECASE,
@@ -299,7 +348,11 @@ def find_values(text: str) -> list[Value]:
     # Some models write other hyphens and minus signs for "-". En and em dashes
     # stay: they separate (6–10).
     text = re.sub("[\u2010\u2011\u2212]", "-", text).replace("_", " ")
-    text = _DAY_RANGE.sub(r"\1 \2 – \1 \3", text)  # December 3-5 is two dates
+    # December 3-5 and 3-5 December are two dates.
+    text = _DAY_RANGE.sub(r"\1 \2 – \1 \3", text)
+    text = _DAY_FIRST_RANGE.sub(
+        lambda m: f"{m[1]} {m[3]} {m[4] or ''} – {m[2]} {m[3]} {m[4] or ''}", text
+    )
     text = _drop_list_numbers(text)
     values: list[Value] = []
     for kind, pattern, read in _PATTERNS:
@@ -338,9 +391,10 @@ class KnownValues:
     """The values in the evidence, to look an answer's values up in."""
 
     def __init__(self, texts: Iterable[str]) -> None:
-        self.dates: set[tuple[int | None, int, int]] = set()
+        self.dates: set[tuple[int | None, int, int | None]] = set()
         self.times: set[tuple[int, int]] = set()
         self.numbers: set[Decimal] = set()
+        self.decimals: set[Decimal] = set()  # the numbers written with a point
         self.ids: set[str] = set()
         for text in texts:
             self.numbers.update(_number_words(text))
@@ -354,17 +408,24 @@ class KnownValues:
         elif value.kind == "time":
             self.times.update(value.readings)
         elif value.kind == "number":
-            self.numbers.update(number for number, _ in value.readings)
+            numbers = {number for number, _, _ in value.readings}
+            self.numbers |= numbers
+            if "." in value.text:
+                self.decimals |= numbers
         else:
             self.ids.update(value.readings)
-            # "order 1001" is about A1001.
+            # "order 1001" is about A1001, and "SKU-1001" about SKU-1001-red.
             self.ids.update(re.findall(r"\d{3,}", value.text))
+            parts = value.text.casefold().split("-")
+            starts = ("".join(parts[:end]) for end in range(1, len(parts)))
+            self.ids.update(s for s in starts if sum(map(str.isdigit, s)) >= 3)
 
     def __contains__(self, value: Value) -> bool:
         if value.kind == "date":
-            # A date without a year fits any year.
+            # A date without a year fits any year, a month any of its days. A
+            # known month does not vouch for a day.
             return any(
-                (month, day) == (m, d) and (year == y or year is None or y is None)
+                month == m and day in (d, None) and (year == y or None in (year, y))
                 for year, month, day in value.readings
                 for y, m, d in self.dates
             )
@@ -373,10 +434,14 @@ class KnownValues:
         if value.kind == "number":
             return value.text in self.ids or any(
                 abs(known - number) <= tolerance
-                for number, tolerance in value.readings
-                for known in self.numbers
+                for number, tolerance, share in value.readings
+                # Else "100%" would be backed by any 1 in the evidence.
+                for known in (self.decimals if share else self.numbers)
             )
-        return not self.ids.isdisjoint(value.readings)
+        return not self.ids.isdisjoint(value.readings) or any(
+            reading.isdecimal() and Decimal(reading) in self.numbers
+            for reading in value.readings
+        )
 
 
 class Grounded(Scorer):
@@ -387,12 +452,15 @@ class Grounded(Scorer):
     December 3 is 2026-12-03, 2:30 PM is 14:30, 12.35 is 12.3456 rounded. The
     evidence may say "thirty" for 30.
 
-    A value the agent worked out ("delivered 6 days ago") is flagged even when it
-    is right, because this check cannot redo the arithmetic: list it in the
-    case's ``known_facts``. What it cannot catch: a wrong word, a number written
-    as a word, a wrong unit, currency or sign, an id with fewer than three
-    digits, and a true number attached to the wrong thing. Those are for
-    ``faithfulness``.
+    Some right answers are flagged, because this check cannot redo the work: a
+    value the agent worked out ("delivered 6 days ago"), a number rounded to a
+    whole one ("about 182 ms" for 182.36), and the 9 in "9 to 11 AM". List them in
+    the case's ``known_facts``.
+
+    What it cannot catch: a wrong word, a number written as a word, a wrong unit,
+    currency or sign, an ordinal ("on the 14th"), "step 9", an id with fewer than
+    three digits or whose letters look like a word (40211-blue), and a true number
+    attached to the wrong thing. Those are for ``faithfulness``.
     """
 
     name = "grounded"
@@ -508,11 +576,18 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"[\"'“”‘’`*_\\]", "", text).split()).casefold()
 
 
+def _quoted(quote: str, text: str) -> bool:
+    """Whether ``quote`` is in ``text`` as whole words and numbers: "5 days" is
+    not in "15 days", nor "refundable" in "non-refundable"."""
+    whole = rf"(?<![\w-])(?<!\d[.,]){re.escape(quote)}(?![\w-]|[.,]\d)"
+    return re.search(whole, text) is not None
+
+
 def quotes_found(quotes: list[Any], passages: list[Passage]) -> bool:
     """Whether there are quotes and each occurs within one piece of evidence."""
     texts = [_plain(p.text) for p in passages]
     wanted = [_plain(str(quote)).strip(" .,;…") for quote in quotes]
-    return bool(wanted) and all(q and any(q in t for t in texts) for q in wanted)
+    return bool(wanted) and all(q and any(_quoted(q, t) for t in texts) for q in wanted)
 
 
 class Faithfulness(Scorer):

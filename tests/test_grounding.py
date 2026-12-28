@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from importlib import resources
 from pathlib import Path
 
@@ -16,9 +17,11 @@ from agent_eval_gates.evals.grounding import (
     Faithfulness,
     Grounded,
     KnownValues,
+    Passage,
     RetrievalRecall,
     evidence,
     find_values,
+    quotes_found,
 )
 from agent_eval_gates.evals.models import AgentRun, Case, Dataset, Expected, RunReport
 from agent_eval_gates.evals.runner import EvalRunner
@@ -218,10 +221,20 @@ def unknown(answer: str, *texts: str) -> list[str]:
         ("5kg", "5 kg"),
         ("up to 10 may be returned", "at most 10"),
         ("within 30 days, 24 hours, 2 items", "thirty days, twenty-four hours, two"),
+        ("a 365-day pass, 250ms, 500GB, 1080p", "365 days, 250 ms, 500 GB, 1080p"),
+        ("150% of it", "factor 1.5"),
+        # months and ranges
+        ("in March 2027", "2027-03-14"),
+        ("in March 2027", "2027-03"),
+        ("December 2026", "Dec 3"),
+        ("3-5 December 2026", "2026-12-03 and 2026-12-05"),
         # ids
         ("Tracking: pn\u201155120.", "PN-55120"),
         ("_A1001_ and `A1001`, an A1001-related call", "A1001"),
         ("tracking number 55120", "PN-55120"),
+        ("INV-20418", "inv-20418"),
+        ("order-20418", '{"order": 20418}'),
+        ("SKU-1001", "SKU-1001-red"),
         ("order #1001", '{"order_id": 1001}'),
         ("version v3.12.1 at 10.0.0.12", "3.12.1 on 10.0.0.12"),
         (
@@ -247,10 +260,22 @@ def test_the_same_value_written_differently_is_found(answer, seen):
         ("PN-55121", "PN-55120", ["PN-55121"]),
         ("QS-55120", "PN-55120", ["QS-55120"]),
         ("version 1.2.4", "1.2.3", ["1.2.4"]),
+        # The letters of an id count, wherever they are.
+        ("88120B", "88120A", ["88120B"]),
+        ("40211-XYZ", "40211-ABC", ["40211-XYZ"]),
+        ("inv-20418", "ord-20418", ["inv-20418"]),
+        ("db-101", "web-101", ["db-101"]),
+        ("SKU-1001-blue", "SKU-1001-red", ["SKU-1001-blue"]),
+        # A percentage is a share only of a number written as one.
+        ("a 100% refund", "If one breaks, send 1 photo", ["100%"]),
+        ("5% off", "500 in stock", ["5%"]),
         ("on December 4", "2026-12-03", ["December 4"]),
         ("December 3, 2025", "2026-12-03", ["December 3, 2025"]),
         ("December 3–6", "2026-12-03", ["December 6"]),
         ("at 3 PM", "14:30", ["3 PM"]),
+        ("at 14:45", "14:30", ["14:45"]),
+        ("in March 2027", "2027-08-01", ["March 2027"]),
+        ("on March 14, 2027", "in March 2027", ["March 14, 2027"]),
         # A date is not a source for bare numbers.
         ("in 3 days", "2026-12-03", ["3"]),
         # Right, but worked out: the case has to list it.
@@ -261,16 +286,12 @@ def test_a_value_the_evidence_lacks_is_flagged(answer, seen, flagged):
     assert unknown(answer, seen) == flagged
 
 
-def test_long_input_is_read_in_linear_time():
-    """Tool results are untrusted: none may stall the patterns."""
-    for text in (
-        "1" * 16_000,
-        "a1-" * 5_000,
-        "1.1." * 4_000,
-        "**" * 8_000,
-        "Aa-" * 5_000,
-    ):
-        find_values(text + "!1")
+def test_no_long_input_stalls_the_patterns():
+    """Tool results are untrusted. Quadratic time would take over 10 seconds here."""
+    started = time.perf_counter()
+    for part in ("1", "a1-", "1.1.", "**", "Aa-", ",11", "1-", "mid-", "May 3-", "["):
+        find_values("1" + part * (100_000 // len(part)) + "!1")
+    assert time.perf_counter() - started < 8
 
 
 # --- grounded ----------------------------------------------------------------------- #
@@ -326,6 +347,21 @@ async def test_grounded_edge_cases():
     # The trace may hold less than the agent saw, and the detail says so.
     cut = await scorer.score(c, run("$7", results=["abc…[truncated 90 chars]"]))
     assert "the trace cut or redacted some of the evidence" in cut.detail
+
+
+async def test_json_text_is_read_as_json():
+    c = case(grounded=True)
+    texts = ['{"sizes":[100,200,300]}', '{"price": "\\u20ac50"}', "[" * 100_000]
+    score = await Grounded().score(c, run("100, 200 and 300 cost €50", results=texts))
+    assert score.detail == "values in the evidence: 4"
+
+
+async def test_a_search_score_is_not_evidence():
+    """It says how well a document matched, not what is in it."""
+    score = await Grounded().score(
+        case(grounded=True), run("50% off", searches=[docs("refunds")])
+    )
+    assert score.detail == "not in the evidence: 50%"
 
 
 async def test_grounded_misses_what_its_docstring_says_it_misses():
@@ -392,6 +428,9 @@ async def test_one_contradicted_claim_fails_whatever_the_share():
         (["..."], False),
         (["Refunds are available within 60 days"], False),
         (["30 days", "we also refund sale items"], False),
+        # Whole words and numbers only.
+        (["0 days"], False),
+        (["ale items"], False),
         # The source line is our label, not something the agent saw.
         (["search of kb"], False),
     ],
@@ -400,6 +439,12 @@ async def test_a_quote_must_occur_in_the_evidence(quotes, real):
     score = await judge([claim("supported", *quotes)])
     assert (score.passed, score.value) == (real, float(real))
     assert ("the quote is not real" in score.detail) is not real
+
+
+def test_a_quote_comes_from_one_piece_of_evidence():
+    shipping, returns = Passage("a", "Shipping is free"), Passage("b", "returns: 30")
+    assert quotes_found(["is free", "returns"], [shipping, returns])
+    assert not quotes_found(["free returns"], [shipping, returns])
 
 
 async def test_an_unproven_contradiction_counts_as_unsupported():
@@ -444,9 +489,12 @@ async def test_faithfulness_reads_json_in_text_and_caches_claims(tmp_path):
         first = await scorer.score(c, run("A1001 it is."))
         assert first.passed and await scorer.score(c, run("A1001 it is.")) == first
         assert len(provider.calls) == 1
-        # Another answer is another question.
+        # Another answer is another question, and so is another judge.
         await scorer.score(c, run("Something else."))
         assert len(provider.calls) == 2
+        other = FakeProvider([{"claims": []}], model="other")
+        await Faithfulness(other, cache=cache).score(c, run("A1001 it is."))
+        assert len(other.calls) == 1
 
 
 # --- the case format and the reference dataset --------------------------------------- #
