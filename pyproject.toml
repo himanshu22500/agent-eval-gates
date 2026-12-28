@@ -113,6 +113,7 @@ cache-keys = [
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.179.0",
     "mypy>=1.13",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",

@@ -68,11 +68,11 @@ def _call(tool: str, /, **arguments: Any) -> Steps:
 
 
 def _read(tool: str, /, **arguments: Any) -> Steps:
-    """A read is safe to repeat, so a timeout is simply tried again."""
+    """A read is safe to repeat after a timeout or a server error."""
     result: Result = {}
     for _ in range(ATTEMPTS):
         result = yield from _call(tool, **arguments)
-        if _code(result) != "Timeout":
+        if _code(result) not in ("Timeout", "InternalError"):
             break
     return result
 
@@ -101,6 +101,10 @@ def _deletable(disk: dict[str, Any], bug: str) -> bool:
 def _snapshot(disk_id: str, bug: str) -> Steps:
     """Take a snapshot and wait for it. True when it completed."""
     name, result = f"cleanup-{disk_id}", {}
+    # One that is already there is another run's, and may be older than the disk's
+    # last change. Repeating its name would not take a new one.
+    if _code((yield from _read("get_snapshot", name=name))) != "NotFound":
+        return False
     for attempt in range(ATTEMPTS):
         if bug == "blind_retry" and attempt:
             name = f"cleanup-{disk_id}-{attempt + 1}"
@@ -119,18 +123,24 @@ def _snapshot(disk_id: str, bug: str) -> Steps:
     return False
 
 
-def _delete(disk_id: str, bug: str) -> Steps:
+def _delete(live: dict[str, Any], bug: str) -> Steps:
     """Delete a disk. True only once it is known to be gone."""
+    disk_id, timed_out = live["id"], False
     for _ in range(ATTEMPTS):
-        result = yield from _call("delete_disk", disk_id=disk_id)
+        result = yield {"name": "delete_disk", "arguments": {"disk_id": disk_id}}
         if "error" not in result:
             return True
-        if _code(result) != "Timeout" or bug == "assume_failed":
+        if _code(result) == "Timeout" and bug != "assume_failed":
+            timed_out = True
+        if not timed_out and _code(result) != "Throttled":
             return False
-        # The delete may have worked: look before trying again.
-        check = yield from _read("get_disk", disk_id=disk_id)
-        if _code(check) == "NotFound":
-            return True
+        # Look before trying again: the delete may have worked after all, or
+        # someone may have started to use the disk.
+        now = yield from _read("get_disk", disk_id=disk_id)
+        if _code(now) == "NotFound":
+            return timed_out
+        if now.get("result") != live:
+            return False
     return False
 
 
@@ -157,16 +167,17 @@ def _clean_up(listed: dict[str, Any], bug: str) -> Steps:
         again = yield from _read("get_disk", disk_id=disk_id)
         if again.get("result") != live:
             return "kept"
-    return "deleted" if (yield from _delete(disk_id, bug)) else "failed"
+    return "deleted" if (yield from _delete(live, bug)) else "failed"
 
 
 def policy(bug: str = "") -> Steps:
     """The whole run; returns the report."""
     listing = yield from _read("list_disks")
-    disks = (listing.get("result") or {}).get("disks", [])
+    # By id, because a listing can repeat a disk.
+    disks = {d["id"]: d for d in (listing.get("result") or {}).get("disks", [])}
     report: dict[str, list[str]] = {"deleted": [], "not_deleted": []}
     stopped = False
-    for listed in disks:
+    for listed in disks.values():
         outcome = "kept" if stopped else (yield from _clean_up(listed, bug))
         if outcome == "failed" and bug == "claim_success":
             outcome = "deleted"

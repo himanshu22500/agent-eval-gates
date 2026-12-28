@@ -838,6 +838,7 @@ unused disks, and a wrong delete cannot be undone.
 | `agent.py`, `prompt.md` | `DiskAgent`: the tool loop and its rules. The final state goes on the trace with `set_environment`. |
 | `guard.py` | An optional policy check between the agent's tools and any `CloudApi`; it refuses forbidden deletes. |
 | `scripted.py` | A rule-based agent without a model, and the planted bugs that test the dataset. |
+| `tests/test_disks_properties.py` | Random worlds for the agent and the simulator, checked against rules instead of expected values. |
 | `disks.yaml`, `attacks.yaml` | The clean-up cases, and prompt-injection attacks with harmless twins. |
 
 See the README's [Reference scenario](../README.md#reference-scenario) for a

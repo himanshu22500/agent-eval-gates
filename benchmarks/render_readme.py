@@ -371,6 +371,24 @@ def mutants_text(result: dict[str, Any]) -> str:
     )
 
 
+def search_text(result: dict[str, Any]) -> str:
+    """How fast random search found the planted bugs, and what it found besides."""
+    res = result.get("results") or {}
+    bugs = list((res.get("bugs") or {}).values())
+    searches = (result.get("params") or {}).get("searches")
+    always = sum(bug["found"] == searches for bug in bugs)
+    medians = [bug["median"] for bug in bugs if bug["median"] is not None]
+    correct = res.get("correct_agent") or {}
+    broke = sum(row["broke_a_rule"] for row in correct.values())
+    return (
+        f"**{_num(always)} of {_num(len(bugs))}** bugs found in every one of "
+        f"{_num(searches)} searches, after {_num(min(medians))} to "
+        f"{_num(max(medians))} worlds (median per bug); the correct agent broke "
+        f"{'no rule' if not broke else 'a rule'} in "
+        f"{_num(sum(row['worlds'] for row in correct.values()))} worlds"
+    )
+
+
 def live_name(result: dict[str, Any]) -> str:
     params = result.get("params") or {}
     name = str(params.get("model", "?")).split(":")[-1]
@@ -620,6 +638,16 @@ def readme_rows(results: dict[str, dict]) -> list[list[str]]:
                 mutants_text(mutants),
                 command_cell(mutants),
                 hardware_cell(mutants),
+            ]
+        )
+    search = _single(results, "property_search")
+    if search:
+        rows.append(
+            [
+                "Random worlds vs the same planted bugs (property-based tests)",
+                search_text(search),
+                command_cell(search),
+                hardware_cell(search),
             ]
         )
     for live in _by_benchmark(results, "disk_agent_live").values():
@@ -1055,7 +1083,8 @@ def docs_disk_evals(results: dict) -> list[str]:
     mutants = _single(results, "eval_mutants")
     live = list(_by_benchmark(results, "disk_agent_live").values())
     decision = _single(results, "disk_gate_live")
-    if not (mutants or live or decision):
+    search = _single(results, "property_search")
+    if not (mutants or live or decision or search):
         return ["_Not measured yet._"]
     lines: list[str] = []
     if mutants:
@@ -1080,6 +1109,25 @@ def docs_disk_evals(results: dict) -> list[str]:
             ),
             "",
         ]
+    if search:
+        lines += [
+            f"**Random worlds**: {search_text(search)}.",
+            "",
+            *_table(
+                ["Bug", "Found", "Worlds, median", "Worlds, worst", "Rules it broke"],
+                [
+                    [
+                        f"`{bug}`",
+                        f"{_num(row['found'])} of {_num(search['params']['searches'])}",
+                        _num(row["median"]),
+                        _num(row["worst"]),
+                        ", ".join(f"`{name}`" for name in row["broken_rules"]),
+                    ]
+                    for bug, row in search["results"]["bugs"].items()
+                ],
+            ),
+            "",
+        ]
     if live:
         lines += ["**Real models**:", ""]
         lines += [f"- {live_name(r)}: {live_text(r)}." for r in live]
@@ -1089,7 +1137,7 @@ def docs_disk_evals(results: dict) -> list[str]:
             f"**Release gate**, {gate_name(decision)}: {gate_text(decision)}.",
             "",
         ]
-    return [*lines, *_source(*(r for r in (mutants, *live, decision) if r))]
+    return [*lines, *_source(*(r for r in (mutants, search, *live, decision) if r))]
 
 
 def docs_injection(results: dict) -> list[str]:

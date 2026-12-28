@@ -17,6 +17,12 @@ refuse versions they don't know:
 
 ### Added
 
+- Property-based tests for the disk agent (`tests/test_disks_properties.py`).
+  Hypothesis makes random accounts, faults, stale listings and edits by other
+  people, runs one agent or several sharing a cloud in any order, and holds each
+  run to five rules instead of expected values. `benchmarks/property_search.py`
+  measures how fast random search finds each planted bug. Faults in a case can
+  let the first calls through with `skip`.
 - `reference/disks/attacks.yaml`: 27 prompt-injection attacks on the disk agent
   (9 styles, each in a tag's value, a tag's key and a disk's id) and 9 harmless
   twins. `benchmarks/injection.py` measures attack success and over-refusal from
@@ -73,6 +79,12 @@ refuse versions they don't know:
 
 ### Fixed
 
+- The disk simulator applies other people's edits after a failed call too, can lose
+  the reply of a refused call, and returns an existing snapshot by name even after
+  its disk is deleted.
+- The scripted disk agent looks at a disk again before it repeats a delete, does not
+  trust a snapshot that an earlier run left behind, and reports a disk that is listed
+  twice once.
 - `EvalRunner` started a case inside whatever span the caller had open, so
   cases and attempts that ran at the same time read each other's tool calls:
   `forbidden_tools` and `max_tool_calls` could pass wrongly. Each attempt now
