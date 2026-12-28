@@ -104,7 +104,12 @@ def test_every_expected_property_of_every_case_becomes_an_assertion(pf):
             **checks.pop("python")["config"],
         }
         if sequence := checks.pop("trajectory:tool-sequence", None):
-            rebuilt["tools"] = sequence["value"]["steps"]
+            rebuilt["tools"] = [{"name": n} for n in sequence["value"]["steps"]]
+        if match := checks.pop("trajectory:tool-args-match", None):
+            (tool,) = [
+                t for t in rebuilt["tools"] if t["name"] == match["value"]["name"]
+            ]
+            tool["arguments"] = match["value"]["args"]
         if forbidden := checks.pop("not-trajectory:tool-used", None):
             rebuilt["forbidden_tools"] = forbidden["value"]
             # Without spans "not used" passes, so a call that always happens is

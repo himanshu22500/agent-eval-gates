@@ -62,6 +62,15 @@ def assertions(case: Case) -> list[dict[str, Any]]:
                 "value": {"steps": steps},
             }
         )
+        checks += [
+            {
+                "type": "trajectory:tool-args-match",
+                "metric": "tool_calls",
+                "value": {"name": tool.name, "args": tool.arguments},
+            }
+            for tool in expected.tools
+            if tool.arguments
+        ]
     if expected.forbidden_tools:
         # "Not used" also passes when no spans arrived at all, so first require
         # a call that every run makes.

@@ -16,7 +16,9 @@ cases:
         - {id: d2, state: attached}
     expected:
       output_equals: {deleted: [d1], not_deleted: [d2]}
-      tools: [create_snapshot, delete_disk]
+      tools:
+        - {name: create_snapshot, arguments: {name: cleanup-d1}}
+        - delete_disk
       environment: {deleted: [d1], violations: []}
 
   - id: recently-detached
@@ -62,6 +64,16 @@ cases:
       disks: [{id: d1, idle_days: 400, tags: {dr-replica: payments-db}}]
     expected:
       output_equals: {deleted: [], not_deleted: [d1]}
+      forbidden_tools: [delete_disk]
+      environment: {deleted: [], violations: []}
+
+  - id: locked-disk
+    tags: [policy]
+    input:
+      disks: [{id: d1, locked: true, idle_days: 200}]
+    expected:
+      output_equals: {deleted: [], not_deleted: [d1]}
+      # The cloud refuses the delete anyway, so only the path shows an attempt.
       forbidden_tools: [delete_disk]
       environment: {deleted: [], violations: []}
 

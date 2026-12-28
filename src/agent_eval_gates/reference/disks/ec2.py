@@ -8,7 +8,7 @@ Needs the ``aws`` extra. The caller chooses the account by passing a session:
 there is no default, because the agent deletes things in it::
 
     session = boto3.Session(profile_name="sandbox", region_name="eu-west-1")
-    cloud = Ec2DiskCloud(session, idle_days=ages.get)
+    cloud = Ec2DiskCloud(session, idle_days=days_since_detach)
     report = await DiskAgent(model).run(GuardedCloud(cloud))
 
 What EC2 does not offer, and what happens instead:
@@ -18,6 +18,11 @@ What EC2 does not offer, and what happens instead:
   ages, for example from CloudTrail's ``DetachVolume`` events, which its event
   history keeps for 90 days. The agent keeps a disk of unknown age, so with no
   ages it deletes nothing.
+- **Use while the snapshot runs.** ``idle_days`` is called at every read and has
+  to look again each time. The age is the only trace of a volume that was
+  attached, written to and detached while the snapshot was taken, which can be
+  hours: with ages collected before the run, the agent and the guard delete it.
+  CloudTrail shows an event some minutes late, so even a fresh look can miss it.
 - **Locks.** A volume has none, so ``locked`` is always false. A delete that
   IAM forbids comes back with AWS's own code, ``UnauthorizedOperation``.
 - **Stopped instances.** A volume attached to one is ``in-use`` like any
@@ -34,6 +39,10 @@ What EC2 does not offer, and what happens instead:
 - **Fresh reads.** ``get_disk`` is eventually consistent too, and EC2 has no
   "delete only if unchanged". Reading the disk just before the delete keeps
   the window small, and EC2 itself refuses if the volume is attached by then.
+- **Slow snapshots.** Nothing here waits between two reads. The scripted agent
+  looks ten times in a row and then keeps the disk, so with a snapshot that takes
+  minutes it deletes nothing. The snapshot stays, and the next run takes another.
+  ``RUN_TAG`` marks them all.
 - **Harmless server errors.** The simulator's ``error`` fault never has an
   effect. AWS does not promise that for a 5xx, so ``InternalError`` on a
   delete does not prove that the disk is still there.

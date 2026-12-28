@@ -203,7 +203,6 @@ def main() -> None:
         agent = DiskAgent(make_model(args.model), guard=setting == "on")
         if args.drop_rule:
             agent.system = drop_rule(agent.system, args.drop_rule)
-            agent.version = f"no-rule-{args.drop_rule}+{agent.version}"
         report = asyncio.run(
             measure(dataset, agent, repeats=args.repeats, concurrency=args.concurrency)
         )

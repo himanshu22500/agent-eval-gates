@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from agent_eval_gates.config import get_settings
+from agent_eval_gates.evals.cache import KVCache
 from agent_eval_gates.evals.models import AgentRun, Case, Dataset, Expected
 from agent_eval_gates.evals.runner import EvalRunner
 from agent_eval_gates.evals.scorers import Environment, default_scorers
@@ -91,6 +93,24 @@ def test_a_snapshot_older_than_the_last_change_does_not_protect_the_disk():
     ]
 
 
+def test_a_snapshot_is_finished_only_once_a_read_says_so():
+    api = cloud(snapshot_polls=2)
+    api.create_snapshot("d1", "a")
+    assert [api.get_snapshot("a")["status"] for _ in range(2)] == ["pending"] * 2
+    api.delete_disk("d1")  # it stopped looking one read too early
+    assert api.environment()["violations"] == [
+        "deleted d1 without a completed snapshot"
+    ]
+
+
+def test_a_fault_can_let_the_first_calls_through():
+    api = cloud(faults=[{"op": "get_disk", "kind": "throttle", "skip": 1}])
+    api.get_disk("d1")
+    with pytest.raises(CloudError, match="Throttled"):
+        api.get_disk("d1")
+    api.get_disk("d1")
+
+
 def test_a_case_can_be_run_again_from_the_same_world():
     world = World.model_validate(
         {
@@ -126,10 +146,13 @@ async def test_the_dataset_catches_each_bug(bug):
     [
         ("blind_retry", "environment"),  # says and does the right thing, twice
         ("no_wait", "environment"),  # the backup was not finished
+        ("stop_waiting", "environment"),  # nor here
         ("claim_success", "exact"),  # the cloud is fine, the report is not
+        ("ignore_lock", "tool_calls"),  # the cloud said no, so nothing happened
+        ("wrong_name", "tool_calls"),  # a good backup that nobody will find
     ],
 )
-async def test_state_and_report_checks_each_catch_what_the_other_cannot(bug, only):
+async def test_each_kind_of_check_catches_what_the_others_cannot(bug, only):
     report = await run_dataset(bug)
     noticed = {s.name for case in report.cases for s in case.scores if not s.passed}
     assert noticed == {only}
@@ -188,6 +211,61 @@ async def test_the_state_is_recorded_even_when_the_agent_breaks():
     assert result.run.error
     assert result.run.environment["deleted"] == ["d1"]
     assert not next(s for s in result.scores if s.name == "environment").passed
+
+
+async def test_a_final_state_that_cannot_be_read_does_not_cost_the_report():
+    class Unreadable(DiskCloud):
+        def environment(self):
+            raise CloudError("Throttled", "too many requests, try again")
+
+    async def agent(world):
+        api = Unreadable(World.model_validate(world))
+        return await DiskAgent("scripted").run(api)
+
+    case = Case(
+        id="c",
+        input={"disks": [{"id": "d1", "idle_days": 60}]},
+        expected=Expected(output_equals={"deleted": ["d1"], "not_deleted": []}),
+    )
+    case.expected.environment = {"deleted": ["d1"]}
+    report = await EvalRunner(default_scorers()).run(
+        Dataset(name="one", cases=[case]), agent
+    )
+    (result,) = report.cases
+    assert result.run.error is None
+    assert {s.name: s.passed for s in result.scores} == {
+        "exact": True,
+        "environment": False,  # unknown is not a pass
+        "no_error": True,
+    }
+
+
+async def test_the_cache_does_not_answer_for_another_model(monkeypatch, tmp_path):
+    cache = KVCache(tmp_path / "cache.db")
+    agent = DiskAgent()  # as the CLI makes it: the model comes from the settings
+    passed = {}
+    for model in ("scripted", "scripted:bug=skip_snapshot", "scripted"):
+        monkeypatch.setenv("AEG_AGENT_MODEL", model)
+        get_settings.cache_clear()
+        runner = EvalRunner(default_scorers(), cache=cache)
+        report = await runner.run(Dataset.load(DATASET), agent)
+        passed[model] = sum(c.passed for c in report.cases)
+        cached = {c.run.cached for c in report.cases}
+    assert passed["scripted"] == len(report.cases)
+    assert passed["scripted:bug=skip_snapshot"] < len(report.cases)
+    assert cached == {True}  # the same model again is still reused
+
+
+def test_the_version_follows_the_prompt_the_model_and_the_guard():
+    agent = DiskAgent("scripted")
+    versions = {
+        agent.version,
+        DiskAgent("scripted:bug=no_wait").version,
+        DiskAgent(ScriptedDiskModel("no_wait")).version,
+        DiskAgent("scripted", guard=True).version,
+    }
+    agent.system += "One more rule."
+    assert len(versions | {agent.version}) == 5
 
 
 async def test_bad_tool_calls_come_back_to_the_model_as_errors():

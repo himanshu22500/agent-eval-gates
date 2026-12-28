@@ -12,8 +12,8 @@ Known gaps:
   at once, is never out of date and has no request limits. ``Ec2Account`` and
   botocore's ``Stubber`` put those behaviours back one by one, as the AWS
   documentation describes them. Nothing here has run on a real account.
-- The two dataset cases with an ``inventory`` are left out: a listing older
-  than the live state cannot be set up in moto.
+- Three dataset cases are left out: two with an ``inventory``, because a listing
+  older than the live state cannot be set up in moto, and the one with a lock.
 - Only the simulator has locks and ``violations``, and only EC2 has page
   tokens, wildcards and snapshots from earlier runs. ``ec2.py`` says what the
   adapter does about each.
@@ -50,7 +50,11 @@ REGION = "us-east-1"
 LOADER = pytest.importorskip("botocore.loaders").create_loader()
 TAGS = {"owner": "data team", "note": "naïve & <b>", "empty": ""}
 DATASET = Path(str(resources.files("agent_eval_gates.reference.disks") / "disks.yaml"))
-CASES = [c for c in Dataset.load(DATASET).cases if "inventory" not in c.input]
+CASES = [
+    c
+    for c in Dataset.load(DATASET).cases
+    if "inventory" not in c.input and not any(d.get("locked") for d in c.input["disks"])
+]
 
 
 @pytest.fixture(autouse=True)
@@ -469,6 +473,36 @@ def test_a_long_listing_is_read_to_the_end():
             )
         assert [disk["id"] for disk in cloud.list_disks()["disks"]] == ["a", "b"]
         ec2.assert_no_pending_responses()
+
+
+def test_a_delete_that_worked_behind_a_server_error_is_recorded():
+    made = ec2_account()
+    disk = made.ids["d1"]
+    with Stubber(made.cloud._client) as ec2:
+        ec2.add_client_error("delete_volume", "InternalError", http_status_code=500)
+        assert error_code(made.cloud.delete_disk, disk) == "InternalError"
+    assert made.cloud.environment()["deleted"] == []  # still there, so not deleted
+    made.ec2.delete_volume(VolumeId=disk)
+    assert made.cloud.environment()["deleted"] == [disk]
+
+
+def test_an_answer_about_another_volume_is_not_used():
+    cloud = ec2_account().cloud
+    with Stubber(cloud._client) as ec2:
+        ec2.add_response("describe_volumes", {"Volumes": [volume("other")]})
+        assert error_code(cloud.get_disk, "v") == "NotFound"
+
+
+@pytest.mark.parametrize(("fresh", "left"), [(True, ["d1"]), (False, [])])
+async def test_use_while_the_snapshot_runs_shows_only_in_a_fresh_age(fresh, left):
+    """Attached, written to and detached again: without a fresh age, neither the
+    agent nor the guard can see it. ``ec2.py`` says so."""
+    used = {"after": "create_snapshot", "disk": "d1", "set": {"idle_days": 0}}
+    made = ec2_account(changes=[used])
+    ages = made.ages if fresh else dict(made.ages)
+    cloud = Ec2DiskCloud(made.session, idle_days=ages.get)
+    await DiskAgent("scripted").run(GuardedCloud(cloud))
+    assert made.state()["existing"] == left
 
 
 @pytest.mark.parametrize("state", ["creating", "error"])

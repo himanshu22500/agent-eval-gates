@@ -228,6 +228,13 @@ def broken_rules(
     return broken
 
 
+# The rules read the state and the report. The cloud refuses to delete a locked
+# disk, and a snapshot protects a disk under any name, so these two bugs show in
+# neither. ``disks.yaml`` catches them in the tool path.
+ONLY_IN_THE_PATH = ("ignore_lock", "wrong_name")
+VISIBLE_BUGS = [bug for bug in BUGS if bug not in ONLY_IN_THE_PATH]
+
+
 # --- the agent ---------------------------------------------------------------------- #
 
 
@@ -265,8 +272,8 @@ def test_the_real_agent_loop_does_what_the_paused_one_does(world):
     assert looped.environment() == stepped.environment()
 
 
-@pytest.mark.parametrize("bug", BUGS)
-def test_random_search_finds_every_planted_bug(bug):
+@pytest.mark.parametrize("bug", VISIBLE_BUGS)
+def test_random_search_finds_every_visible_bug(bug):
     """The rules are strong enough, and the worlds varied enough, to matter."""
     search = settings(PROFILE, max_examples=10_000, phases=[Phase.generate])
     # Raises NoSuchExample when no world makes the bug show.

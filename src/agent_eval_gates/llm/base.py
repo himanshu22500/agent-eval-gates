@@ -158,6 +158,21 @@ async def complete(
 LLMProvider = BaseProvider
 
 
+def model_string(model: str | BaseProvider | None) -> str:
+    """What an agent's model is called; ``None`` is the configured one.
+
+    An agent puts this in its ``version``, so that ``--cache`` does not answer
+    for one model with the runs of another.
+    """
+    if isinstance(model, BaseProvider):
+        return model.model_string
+    if model:
+        return model
+    from agent_eval_gates.config import get_settings
+
+    return get_settings().agent_model
+
+
 def get_provider(model: str) -> BaseProvider:
     """Build a provider from a ``"<provider>:<model>"`` string."""
     prefix, _, name = model.partition(":")

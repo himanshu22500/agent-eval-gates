@@ -30,7 +30,12 @@ from typing import Any
 from opentelemetry.trace import format_trace_id
 
 from agent_eval_gates.config import get_settings
-from agent_eval_gates.llm.base import BaseProvider, LLMError, get_provider
+from agent_eval_gates.llm.base import (
+    BaseProvider,
+    LLMError,
+    get_provider,
+    model_string,
+)
 from agent_eval_gates.reference.tools import LOCAL_TOOLS, StoreTools, traced_tools
 from agent_eval_gates.tracing import agent_span
 from agent_eval_gates.tracing.mcp import TracedMCPClient, result_is_error, result_value
@@ -127,9 +132,7 @@ class SupportAgent:
     ) -> None:
         self.prompt_name = prompt
         self.prompt = load_prompt(prompt)
-        digest = hashlib.sha256(self.prompt.encode()).hexdigest()[:8]
-        label = prompt if prompt in PROMPTS else Path(prompt).stem
-        self.version = f"{label}-{digest}"
+        self._label = prompt if prompt in PROMPTS else Path(prompt).stem
         self._model_spec = model
         self._trace_store = trace_store
         self.model: BaseProvider | None = None
@@ -137,6 +140,12 @@ class SupportAgent:
         self._mcp: TracedMCPClient | None = None
         self._mcp_tools: set[str] = set()
         self._stack: AsyncExitStack | None = None
+
+    @property
+    def version(self) -> str:
+        """The prompt and the model: a cached run is reused only when both match."""
+        digest = hashlib.sha256(self.prompt.encode()).hexdigest()[:8]
+        return f"{self._label}-{digest}@{model_string(self._model_spec)}"
 
     async def __aenter__(self) -> SupportAgent:
         from mcp import ClientSession

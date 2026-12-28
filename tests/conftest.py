@@ -1,10 +1,13 @@
-"""Suite-wide guards: no test reaches a real model, and tracing starts clean.
+"""Suite-wide guards: no test reaches a real model or a real AWS account, and
+tracing starts clean.
 
 OpenTelemetry allows one global tracer provider per process, so the suite
 shares one; ``reset_tracing`` removes the previous test's exporters instead.
 """
 
 from __future__ import annotations
+
+import os
 
 import pytest
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -25,6 +28,18 @@ def _no_real_claude(monkeypatch, tmp_path_factory):
     # running the signed-in CLI on the developer's machine.
     missing = tmp_path_factory.getbasetemp() / "no-claude-in-tests"
     monkeypatch.setenv("AEG_CLAUDE_BIN", str(missing))
+
+
+@pytest.fixture(autouse=True)
+def _no_aws_login(monkeypatch, tmp_path_factory):
+    # boto3 finds the developer's own account by itself, so take every login away.
+    # Here and not in one test file: a new file would forget it.
+    for name in [n for n in os.environ if n.startswith("AWS_")]:
+        monkeypatch.delenv(name)
+    nowhere = str(tmp_path_factory.getbasetemp() / "no-aws-in-tests")
+    monkeypatch.setenv("AWS_CONFIG_FILE", nowhere)
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", nowhere)
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
 
 
 @pytest.fixture(autouse=True)
