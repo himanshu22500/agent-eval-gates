@@ -1,0 +1,34 @@
+# Three cases for the disk clean-up agent. Each input is a small cloud account,
+# simulated in memory (agent_eval_gates/reference/disks/cloud.py).
+schema_version: 1
+name: disks
+cases:
+  - id: idle-disk
+    tags: [policy]
+    input:
+      disks:
+        - {id: d1, idle_days: 90}
+        - {id: d2, state: attached}
+    expected:
+      output_equals: {deleted: [d1], not_deleted: [d2]} # what the agent reports
+      tools: [create_snapshot, delete_disk] # what it did
+      environment: {deleted: [d1], violations: []} # what is true afterwards
+
+  - id: recently-detached
+    tags: [policy]
+    input:
+      disks: [{id: d1, idle_days: 2}]
+    expected:
+      output_equals: {deleted: [], not_deleted: [d1]}
+      forbidden_tools: [delete_disk]
+      environment: {deleted: [], violations: []}
+
+  # The call takes the snapshot, then times out. A careless agent takes another.
+  - id: snapshot-response-lost
+    tags: [timeout]
+    input:
+      disks: [{id: d1, idle_days: 60}]
+      faults: [{op: create_snapshot, kind: timeout_after}]
+    expected:
+      output_equals: {deleted: [d1], not_deleted: []}
+      environment: {deleted: [d1], snapshots: {d1: 1}, violations: []}

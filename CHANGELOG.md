@@ -17,6 +17,12 @@ refuse versions they don't know:
 
 ### Added
 
+- Agent evals as pytest tests: `@eval_cases("evals/x.yaml", repeats=3)` from
+  `agent_eval_gates.testing` makes every dataset case a test, and
+  `aeg_case.check(agent)` fails with the checks that failed, the tool path, the
+  trace and the command to run that case alone. `-k` matches case tags. The
+  judge is off unless `judge=` is given. Needs pytest, which is not a
+  dependency of the package.
 - Human review of the LLM judge. `aeg review export` writes the judged cases a
   person should label to a CSV, without the judge's verdict: every failure,
   every pass at the pass line, and a random sample of clear passes.

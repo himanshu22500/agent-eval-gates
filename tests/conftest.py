@@ -16,6 +16,8 @@ from agent_eval_gates.config import get_settings
 from agent_eval_gates.llm import base as llm_base
 from agent_eval_gates.tracing import sdk
 
+pytest_plugins = ["pytester"]
+
 
 @pytest.fixture(autouse=True)
 def _no_real_claude(monkeypatch, tmp_path_factory):

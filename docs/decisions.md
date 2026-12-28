@@ -2,6 +2,23 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-28 — The pytest support loads from the test file, not from an entry point
+
+Selecting cases by tag, the `aeg_case` fixture and async tests need pytest
+hooks. `eval_cases` adds `agent_eval_gates.testing` to the test module's
+`pytest_plugins`, which pytest reads after importing the module. A `pytest11`
+entry point is the usual way, but it would load in every pytest session of
+every application that installs this package for tracing, and it imports the
+package before coverage starts. The price: a module that imports a decorated
+test from another module by name needs
+`pytest_plugins = ["agent_eval_gates.testing"]` in the top `conftest.py`.
+
+- **Tags are keywords (`-k`), not marks.** Unregistered marks fail under
+  `--strict-markers`, and a tag named `skip` would skip the test.
+- **`check` is a plain call in async tests too.** A forgotten `await` would be
+  a test that passes without running.
+- **No judge means a warning**, so an unchecked rubric is visible.
+
 ## 2026-12-28 — A judge is checked against labels weighted to the whole run
 
 The review file holds every judge failure but only a sample of the clear
