@@ -134,6 +134,18 @@ Cohen's kappa and how often the judge passed something the person failed, with
 a confidence interval, and exits 1 when the judge can't be trusted yet. See
 [docs/review.md](docs/review.md).
 
+**Already using pytest?** Each dataset case can be a test, with `-k`, `--lf`,
+JUnit XML and xdist working as usual ([`examples/pytest`](examples/pytest/)):
+
+```python
+from agent_eval_gates.testing import eval_cases
+
+
+@eval_cases("evals/support.yaml", repeats=3)
+def test_support(aeg_case):
+    aeg_case.check(support)
+```
+
 The agent can be any callable, or an async context manager that yields one
 (for an agent that holds an MCP session). See
 [`examples/`](examples/) for a gate config and a GitHub workflow, and

@@ -52,6 +52,7 @@ There are two environments, and the split is baked into the test suite:
 - `src/agent_eval_gates/llm/` — provider interface; `claude -p`, fake, optional API.
 - `src/agent_eval_gates/evals/` — datasets and results (`models.py`), scorers,
   the runner, reports, pairwise A/B.
+- `src/agent_eval_gates/testing.py` — dataset cases as pytest tests.
 - `src/agent_eval_gates/gate/` — baseline comparison and the PR-comment report.
 - `src/agent_eval_gates/fixloop/` — failing trace → regression case → fix proposal.
 - `src/agent_eval_gates/reference/` — the reference support agent, its MCP
