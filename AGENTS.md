@@ -56,6 +56,8 @@ There are two environments, and the split is baked into the test suite:
 - `src/agent_eval_gates/fixloop/` — failing trace → regression case → fix proposal.
 - `src/agent_eval_gates/reference/` — the reference support agent, its MCP
   server, the scripted model, and the regression scenario (`aeg scenario`).
+- `src/agent_eval_gates/reference/disks/` — the disk clean-up agent, the cloud
+  simulator it runs on, its dataset and its planted bugs.
 - `benchmarks/` — the scripts behind every number in the README; results in
   `benchmarks/results/`.
 - `docs/` — architecture, tracing contract, operations, benchmarks, extending.

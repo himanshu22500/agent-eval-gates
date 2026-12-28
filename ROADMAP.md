@@ -20,7 +20,9 @@ dataset format, one gate, one loop from failure to test.
 
 ## Scope today
 
-See the README roadmap for what has landed. Most recently: flaky-case
+See the README roadmap for what has landed. Most recently: final-state checks
+and a disk clean-up agent on a simulated cloud that fails (`reference/disks`),
+with planted bugs that test the dataset itself. Before that: flaky-case
 detection (`aeg eval run --repeats N`, pass@k / pass^k, and a gate that
 counts a case as regressed only when it fails significantly more often than
 in the baseline).
@@ -32,4 +34,6 @@ in the baseline).
 - Judge calibration: track judge agreement with human labels over time and
   warn when a rubric drifts.
 - Cost and latency budgets as first-class gate metrics in the PR comment.
+- Contract tests that run the same checks against the disk simulator and a
+  sandbox cloud account, so the simulator cannot drift from the real API.
 - An OTLP receiver so the store can ingest spans from agents in any language.

@@ -17,6 +17,17 @@ refuse versions they don't know:
 
 ### Added
 
+- Final-state checks. An agent (or its test harness) records what the outside
+  world looks like after a run with `span.set_environment(state)`, a case says
+  what it must look like in `expected.environment`, and the new `environment`
+  scorer compares the two. A run that recorded nothing fails the check.
+- A second reference agent, `reference/disks`: it cleans up idle disks in a
+  simulated cloud account that throttles, times out before or after the change
+  took effect, serves stale listings and changes under the agent's feet. The
+  simulator records every harmful action at the moment it happens.
+- `benchmarks/eval_mutants.py` breaks that agent on purpose, one bug at a time,
+  and records which checks notice; `benchmarks/disk_agent_live.py` runs the
+  same dataset on a real model.
 - Flaky-case detection. `aeg eval run --repeats N` runs every case N times;
   the report keeps every attempt and records per-case pass counts, pass@k,
   pass^k and the mean and variance of per-case metrics. `pass_rate` becomes

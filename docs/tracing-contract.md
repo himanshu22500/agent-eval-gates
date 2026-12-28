@@ -123,6 +123,7 @@ blocks written as `[type]` (for example `[image]`).
 |---|---|---|---|---|
 | `aeg.input` | `AEG_INPUT` | `invoke_agent`, `eval case` (content) | JSON | `"Where is A1?"` |
 | `aeg.output` | `AEG_OUTPUT` | `invoke_agent` (content) | JSON | `"It shipped on Monday."` |
+| `aeg.environment` | `AEG_ENVIRONMENT` | `invoke_agent`, set with `span.set_environment(state)` (content) | JSON | `{"deleted": ["d1"]}` |
 | `aeg.tool.transport` | `AEG_TOOL_TRANSPORT` | `execute_tool` (ours) | `local` \| `mcp` | `mcp` |
 | `aeg.mcp.server.name` | `AEG_MCP_SERVER` | MCP `execute_tool` (both sides) | string | `orders` |
 | `aeg.mcp.side` | `AEG_MCP_SIDE` | MCP `execute_tool` | `client` \| `server` | `client` |
@@ -153,6 +154,9 @@ server_name=)`).
   An MCP call is therefore counted once, from the client `execute_tool` span.
 - **The agent run** (`agent_span`): the outermost `invoke_agent` span; its
   `aeg.input` and `aeg.output` are the run's input and output.
+- **The environment** (`environment_of`): `aeg.environment` of that agent
+  run: the state of the outside world after the run, read from the world
+  itself and not from the agent's answer.
 - **LLM calls** (`llm_spans`): spans with `gen_ai.operation.name=chat`,
   optionally filtered by `aeg.llm.purpose`.
 

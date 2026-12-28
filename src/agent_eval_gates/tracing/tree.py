@@ -124,6 +124,12 @@ def agent_span(spans: list[SpanRecord]) -> SpanRecord | None:
     return None
 
 
+def environment_of(spans: list[SpanRecord]) -> Any:
+    """The environment state the outermost agent recorded, or ``None``."""
+    span = agent_span(spans)
+    return None if span is None else span.json_attribute(C.AEG_ENVIRONMENT)
+
+
 def llm_spans(
     spans: list[SpanRecord], *, purpose: str | None = None
 ) -> list[SpanRecord]:

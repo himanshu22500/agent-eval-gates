@@ -358,6 +358,7 @@ def test_default_scorers():
         "regex",
         "json_schema",
         "tool_calls",
+        "environment",
     ]
     with_judge = default_scorers(FakeProvider([]))
     assert with_judge[-1].name == "judge"

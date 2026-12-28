@@ -65,6 +65,7 @@ SERVICE_NAME = "service.name"
 # --- aeg.* (no semantic convention yet) ------------------------------------ #
 AEG_INPUT = "aeg.input"  # an agent run's input, JSON
 AEG_OUTPUT = "aeg.output"  # an agent run's output, JSON
+AEG_ENVIRONMENT = "aeg.environment"  # what an agent run left behind, JSON
 AEG_TOOL_TRANSPORT = "aeg.tool.transport"  # "local" | "mcp"
 AEG_MCP_SERVER = "aeg.mcp.server.name"
 AEG_MCP_SIDE = "aeg.mcp.side"  # "client" | "server"

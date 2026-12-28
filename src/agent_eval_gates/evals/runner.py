@@ -64,7 +64,7 @@ from agent_eval_gates.evals.scorers import Scorer
 from agent_eval_gates.tracing import conventions as C
 from agent_eval_gates.tracing.collector import SpanCollector, collector
 from agent_eval_gates.tracing.sdk import CONFIG, SpanHandle, get_tracer, to_attribute
-from agent_eval_gates.tracing.tree import llm_spans, tool_calls
+from agent_eval_gates.tracing.tree import environment_of, llm_spans, tool_calls
 
 T = TypeVar("T")
 
@@ -348,6 +348,7 @@ class EvalRunner:
             error=error,
             trace_id=trace_id,
             tool_calls=tool_calls(spans),
+            environment=environment_of(spans),
             latency_ms=round(latency_ms, 3),
             llm_calls=len(agent_llm),
             input_tokens=sum(
