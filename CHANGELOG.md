@@ -17,6 +17,10 @@ refuse versions they don't know:
 
 ### Added
 
+- `examples/integrations/` runs the disk cases in DeepEval and promptfoo, with this
+  project's `environment` scorer as a custom check in each.
+  `docs/integrations/eval-tools.md` compares the three tools, and
+  `benchmarks/eval_tools.py` reproduces the runs.
 - `reference/disks/ec2.py`: the disk agent's five operations on AWS EC2 (optional
   extra `aws`). `tests/test_disks_contract.py` runs the same checks against the
   simulator and against EC2 as moto mocks it, then runs the scripted agent there

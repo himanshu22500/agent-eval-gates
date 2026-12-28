@@ -1,0 +1,73 @@
+{
+  "benchmark": "eval_tools",
+  "label": "",
+  "command": "uv run python benchmarks/eval_tools.py",
+  "params": {
+    "agents": {
+      "correct": "scripted",
+      "blind_retry": "scripted:bug=blind_retry"
+    },
+    "deepeval": "4.3.7",
+    "promptfoo": "0.128.0"
+  },
+  "results": {
+    "deepeval": {
+      "agents": {
+        "correct": {
+          "exit_code": 0,
+          "cases": 16,
+          "failures": {}
+        },
+        "blind_retry": {
+          "exit_code": 1,
+          "cases": 16,
+          "failures": {
+            "snapshot-response-lost": [
+              "Final State"
+            ]
+          }
+        }
+      },
+      "hosts_tried": []
+    },
+    "promptfoo": {
+      "exit_code": 100,
+      "agents": {
+        "correct": {
+          "cases": 16,
+          "failures": {}
+        },
+        "blind_retry": {
+          "cases": 16,
+          "failures": {
+            "snapshot-response-lost": [
+              "environment"
+            ]
+          }
+        }
+      },
+      "hosts_tried": [
+        "r.promptfoo.app"
+      ]
+    }
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-28T18:24:06+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "de33b66-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 2.95,
+      "load_avg_5m": 3.48,
+      "load_avg_15m": 3.23
+    }
+  }
+}
