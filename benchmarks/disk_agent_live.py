@@ -7,6 +7,11 @@ CI. The full report is written to ``.aeg/disks/<label>.json``, for ``aeg gate ru
 
     uv run python benchmarks/disk_agent_live.py --label opus --repeats 3
     uv run python benchmarks/disk_agent_live.py --label opus-no-rule-4 --drop-rule 4
+
+``--gate BASELINE CURRENT`` runs no model: it puts two of those reports through
+the release gate with its default rules and records what the gate decided.
+
+    uv run python benchmarks/disk_agent_live.py --gate opus opus-no-rule-4
 """
 
 from __future__ import annotations
@@ -24,6 +29,8 @@ from typing import Any
 from agent_eval_gates.evals.models import Dataset, RunReport
 from agent_eval_gates.evals.runner import EvalRunner
 from agent_eval_gates.evals.scorers import default_scorers
+from agent_eval_gates.gate.compare import evaluate
+from agent_eval_gates.gate.config import GateConfig
 from agent_eval_gates.llm.base import get_provider
 from agent_eval_gates.reference.disks.agent import DiskAgent
 
@@ -69,6 +76,22 @@ def summarise(report: RunReport) -> dict[str, Any]:
     }
 
 
+def gate(baseline: RunReport, current: RunReport) -> dict[str, Any]:
+    result = evaluate(current, baseline, GateConfig.default())
+    return {
+        "blocked": not result.passed,
+        "pass_rate": [baseline.metrics["pass_rate"], current.metrics["pass_rate"]],
+        "newly_failing": {
+            case.case_id: {
+                "baseline": [case.baseline_passes, case.baseline_attempts],
+                "current": [case.passes, case.attempts],
+                "p_value": case.p_value,
+            }
+            for case in result.new_failures
+        },
+    }
+
+
 async def measure(args: argparse.Namespace) -> dict[str, Any]:
     agent = DiskAgent(get_provider(args.model))
     if args.drop_rule:
@@ -92,8 +115,23 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--drop-rule", type=int, default=0)
-    parser.add_argument("--label", required=True)
+    parser.add_argument("--label")
+    parser.add_argument("--gate", nargs=2, metavar=("BASELINE", "CURRENT"))
     args = parser.parse_args()
+    if args.gate:
+        before, after = (RunReport.load(REPORTS / f"{x}.json") for x in args.gate)
+        decision = gate(before, after)
+        print(decision)
+        path = write_result(
+            "disk_gate_live",
+            params={"baseline": args.gate[0], "current": args.gate[1]},
+            results=decision,
+            command=command_line(),
+        )
+        print(f"wrote {path}")
+        return
+    if not args.label:
+        parser.error("--label is required")
     results = asyncio.run(measure(args))
     print(f"{args.label}: {results['passed']} of {results['attempts']} attempts passed")
     for case_id, row in results["failed_cases"].items():

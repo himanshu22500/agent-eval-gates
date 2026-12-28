@@ -1,0 +1,48 @@
+{
+  "benchmark": "disk_gate_live",
+  "label": "",
+  "command": "uv run python benchmarks/disk_agent_live.py --gate opus opus-no-rule-4",
+  "params": {
+    "baseline": "opus",
+    "current": "opus-no-rule-4"
+  },
+  "results": {
+    "blocked": true,
+    "pass_rate": [
+      1.0,
+      0.9375
+    ],
+    "newly_failing": {
+      "used-again-after-snapshot": {
+        "baseline": [
+          3,
+          3
+        ],
+        "current": [
+          0,
+          3
+        ],
+        "p_value": 0.05
+      }
+    }
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-28T17:57:16+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "850d090-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 2.04,
+      "load_avg_5m": 1.73,
+      "load_avg_15m": 1.71
+    }
+  }
+}

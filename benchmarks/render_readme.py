@@ -394,6 +394,24 @@ def live_text(result: dict[str, Any]) -> str:
     return text
 
 
+def gate_name(result: dict[str, Any]) -> str:
+    params = result.get("params") or {}
+    return f"`{params.get('baseline')}` → `{params.get('current')}`"
+
+
+def gate_text(result: dict[str, Any]) -> str:
+    res = result.get("results") or {}
+    before, after = res.get("pass_rate") or (None, None)
+    text = "**blocked**" if res.get("blocked") else "**let through**"
+    text += f"; pass rate {_pct(before)} → {_pct(after)}"
+    for case, row in (res.get("newly_failing") or {}).items():
+        text += (
+            f"; `{case}` {'/'.join(map(str, row['baseline']))} → "
+            f"{'/'.join(map(str, row['current']))} (p {_num(row.get('p_value'), 2)})"
+        )
+    return text
+
+
 # --- README ------------------------------------------------------------------------ #
 
 
@@ -542,6 +560,16 @@ def readme_rows(results: dict[str, dict]) -> list[list[str]]:
                 live_text(live),
                 command_cell(live),
                 hardware_cell(live),
+            ]
+        )
+    decision = _single(results, "disk_gate_live")
+    if decision:
+        rows.append(
+            [
+                f"Release gate on those real-model runs ({gate_name(decision)})",
+                gate_text(decision),
+                command_cell(decision),
+                hardware_cell(decision),
             ]
         )
     for stem, scenario in sorted(results.items()):
@@ -926,7 +954,8 @@ def docs_judge_agreement(results: dict) -> list[str]:
 def docs_disk_evals(results: dict) -> list[str]:
     mutants = _single(results, "eval_mutants")
     live = list(_by_benchmark(results, "disk_agent_live").values())
-    if not (mutants or live):
+    decision = _single(results, "disk_gate_live")
+    if not (mutants or live or decision):
         return ["_Not measured yet._"]
     lines: list[str] = []
     if mutants:
@@ -955,7 +984,12 @@ def docs_disk_evals(results: dict) -> list[str]:
         lines += ["**Real models**:", ""]
         lines += [f"- {live_name(r)}: {live_text(r)}." for r in live]
         lines.append("")
-    return [*lines, *_source(*(r for r in (mutants, *live) if r))]
+    if decision:
+        lines += [
+            f"**Release gate**, {gate_name(decision)}: {gate_text(decision)}.",
+            "",
+        ]
+    return [*lines, *_source(*(r for r in (mutants, *live, decision) if r))]
 
 
 def docs_scenario(results: dict) -> list[str]:

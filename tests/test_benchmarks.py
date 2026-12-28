@@ -479,3 +479,28 @@ async def test_live_summary_counts_attempts():
     assert (summary["attempts"], summary["passed"]) == (4, 2)
     assert summary["cases_always_passed"] == 1
     assert summary["failed_cases"]["unknown-age"]["failed_scorers"]["environment"] == 2
+
+
+async def test_gate_mode_records_the_newly_failing_case():
+    from agent_eval_gates.evals.models import Dataset
+    from agent_eval_gates.evals.runner import EvalRunner
+    from agent_eval_gates.evals.scorers import default_scorers
+    from agent_eval_gates.reference.disks.agent import DiskAgent
+
+    dataset = Dataset.load(live.DATASET)
+    runner = EvalRunner(default_scorers(), repeats=3)
+    good = await runner.run(dataset, DiskAgent("scripted"))
+    bad = await runner.run(dataset, DiskAgent("scripted:bug=no_recheck"))
+    assert live.gate(good, good)["blocked"] is False
+    decision = live.gate(good, bad)
+    assert decision["blocked"] is True
+    case = decision["newly_failing"]["used-again-after-snapshot"]
+    assert (case["baseline"], case["current"]) == ([3, 3], [0, 3])
+    result = {
+        "benchmark": "disk_gate_live",
+        "params": {"baseline": "good", "current": "bad"},
+        "results": decision,
+    }
+    [row] = rr.readme_rows({"disk_gate_live": result})
+    assert row[1].startswith("**blocked**; pass rate 100.0 % → ")
+    assert "`used-again-after-snapshot` 3/3 → 0/3 (p 0.05)" in row[1]
