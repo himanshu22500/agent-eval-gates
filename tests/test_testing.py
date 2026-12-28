@@ -223,7 +223,9 @@ def test_the_printed_command_runs_the_case_from_any_directory(
     result = project(source, "..")
     result.assert_outcomes(failed=3)
 
-    commands = re.findall(r"Run it alone: pytest (.+)", result.stdout.str())
+    # In CI, pytest prints a failure's whole message in its summary once more.
+    printed = re.findall(r"Run it alone: pytest (.+)", result.stdout.str())
+    commands = list(dict.fromkeys(printed))
     assert len(commands) == 3
     again = pytester.runpytest(*NO_ASYNC_PLUGIN, *shlex.split(commands[1]))
     again.assert_outcomes(failed=1)
