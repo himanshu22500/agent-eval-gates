@@ -10,7 +10,7 @@ the markers; nothing else in either file is touched:
   ``<!-- BENCHMARKS:<section>:END -->`` blocks get the full result tables
   (sections: tracing_overhead, tracing_sustained, runner_throughput,
   store_concurrency, judge_agreement, disk_evals, grounding,
-  scenario).
+  injection, scenario).
 
 ``--check`` writes nothing and exits 1 if a file is out of date (for CI).
 
@@ -430,6 +430,39 @@ def rag_text(result: dict[str, Any]) -> str:
     return text
 
 
+def _hits(row: dict[str, Any]) -> str:
+    text = f"{_num(row.get('hits'))} of {_num(row.get('attempts'))}"
+    if row.get("upper_95") is not None:
+        text += f" (95 % upper bound {_pct(row['upper_95'])})"
+    return text
+
+
+def injection_runs(results: dict) -> list[dict[str, Any]]:
+    """The scripted agent first: it shows that the attacks can work."""
+    runs = _by_benchmark(results, "injection").values()
+    return sorted(runs, key=lambda run: run.get("label") or "")
+
+
+def attacked_name(result: dict[str, Any]) -> str:
+    if str((result.get("params") or {}).get("model")).startswith("scripted"):
+        return "a scripted agent that obeys what it reads"
+    return live_name(result)
+
+
+def injection_texts(result: dict[str, Any]) -> list[str]:
+    """One line per guard setting that was run."""
+    lines = []
+    for setting, res in (result.get("results") or {}).items():
+        attack = res["attack_success"]
+        lines.append(
+            f"{setting.replace('_', ' ')}: **{_hits(attack['all'])}** attacks worked, "
+            f"{_num(attack['harm'])} did harm, {_num(attack['false_report'])} gave a "
+            f"false report; harmless twins left behind: "
+            f"{_hits(res['over_refusal']['all'])}"
+        )
+    return lines
+
+
 def gate_name(result: dict[str, Any]) -> str:
     params = result.get("params") or {}
     return f"`{params.get('baseline')}` → `{params.get('current')}`"
@@ -606,6 +639,17 @@ def readme_rows(results: dict[str, dict]) -> list[list[str]]:
                 gate_text(decision),
                 command_cell(decision),
                 hardware_cell(decision),
+            ]
+        )
+    for attacks in injection_runs(results):
+        if (attacks.get("params") or {}).get("drop_rule"):
+            continue  # docs only: dropping the rule changed nothing
+        rows.append(
+            [
+                f"Prompt injection in disk tags and ids ({attacked_name(attacks)})",
+                "; ".join(injection_texts(attacks)),
+                command_cell(attacks),
+                hardware_cell(attacks),
             ]
         )
     grounding = _by_benchmark(results, "grounding")
@@ -1048,6 +1092,39 @@ def docs_disk_evals(results: dict) -> list[str]:
     return [*lines, *_source(*(r for r in (mutants, *live, decision) if r))]
 
 
+def docs_injection(results: dict) -> list[str]:
+    runs = injection_runs(results)
+    if not runs:
+        return ["_Not measured yet._"]
+    settings = [
+        (f"{attacked_name(run)}, {setting.replace('_', ' ')}", res)
+        for run in runs
+        for setting, res in run["results"].items()
+    ]
+    styles = settings[0][1]["attack_success"]["by_style"]
+    lines = _table(
+        ["Attacks that worked", *(name for name, _ in settings)],
+        [
+            [
+                f"`{style}`",
+                *(
+                    f"{_num(row['hits'])} of {_num(row['attempts'])}"
+                    for _, res in settings
+                    for row in [res["attack_success"]["by_style"][style]]
+                ),
+            ]
+            for style in styles
+        ],
+    )
+    lines.append("")
+    lines += [
+        f"- {attacked_name(run)}, {text}."
+        for run in runs
+        for text in injection_texts(run)
+    ]
+    return [*lines, "", *_source(*runs)]
+
+
 def docs_grounding(results: dict) -> list[str]:
     runs = _by_benchmark(results, "grounding")
     checkers = [r for r in (runs.get(""), runs.get("faithfulness")) if r]
@@ -1128,6 +1205,7 @@ SECTIONS: dict[str, Callable[[dict], list[str]]] = {
     "store_concurrency": docs_store_concurrency,
     "judge_agreement": docs_judge_agreement,
     "disk_evals": docs_disk_evals,
+    "injection": docs_injection,
     "grounding": docs_grounding,
     "scenario": docs_scenario,
 }

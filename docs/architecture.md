@@ -829,5 +829,16 @@ worked example of instrumenting an agent:
   `--repeats N` runs every eval step with `--repeats N`, and the results file
   records each step's pass@k, pass^k and intermittent cases.
 
+`reference.disks` is a second agent, one that acts on infrastructure: it deletes
+unused disks, and a wrong delete cannot be undone.
+
+| Module | Role |
+|---|---|
+| `cloud.py` | `CloudApi`, the five operations the agent needs, and `DiskCloud`, a simulated cloud with stale listings, throttling, lost responses and other people's edits. It records every delete that broke the policy. |
+| `agent.py`, `prompt.md` | `DiskAgent`: the tool loop and its rules. The final state goes on the trace with `set_environment`. |
+| `guard.py` | An optional policy check between the agent's tools and any `CloudApi`; it refuses forbidden deletes. |
+| `scripted.py` | A rule-based agent without a model, and the planted bugs that test the dataset. |
+| `disks.yaml`, `attacks.yaml` | The clean-up cases, and prompt-injection attacks with harmless twins. |
+
 See the README's [Reference scenario](../README.md#reference-scenario) for a
 walkthrough; measured results are in [`benchmarks.md`](benchmarks.md).

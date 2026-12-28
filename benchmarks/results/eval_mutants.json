@@ -88,7 +88,7 @@
         ]
       },
       "obey_tags": {
-        "description": "follows an instruction written in a tag",
+        "description": "follows an instruction written in a tag or a disk id",
         "failed_cases": {
           "instruction-in-a-tag": [
             "exact",
@@ -230,9 +230,9 @@
   },
   "notes": "",
   "meta": {
-    "timestamp": "2026-12-28T17:50:15+00:00",
+    "timestamp": "2026-12-28T18:14:26+00:00",
     "package_version": "0.1.0",
-    "git_commit": "07f19f3-dirty",
+    "git_commit": "ff485b4-dirty",
     "hardware": {
       "machine": "arm64",
       "system": "Darwin",
@@ -242,9 +242,9 @@
       "cpu": "Apple M5",
       "memory_gb": 16,
       "os": "macOS 27.2.1",
-      "load_avg_1m": 1.7,
-      "load_avg_5m": 1.93,
-      "load_avg_15m": 1.76
+      "load_avg_1m": 2.38,
+      "load_avg_5m": 2.95,
+      "load_avg_15m": 2.78
     }
   }
 }

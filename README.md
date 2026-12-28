@@ -224,6 +224,13 @@ The dataset is tested too: the agent is broken on purpose, one bug at a time,
 and every bug has to fail a case
 ([results](docs/benchmarks.md#does-the-disk-dataset-catch-a-broken-agent)).
 
+`attacks.yaml` in the same folder hides instructions in disk tags and ids: fake
+system messages, claimed approvals, fake tool results, requests to lie in the
+report. Success is judged by the state and the report, next to harmless look-alikes
+that must still be cleaned up. `DiskAgent(guard=True)` adds a policy check in code
+between the agent and the cloud
+([results](docs/benchmarks.md#can-text-in-a-disks-tags-take-over-the-agent)).
+
 ## Architecture
 
 ```mermaid
@@ -293,6 +300,8 @@ Methods and caveats: [`docs/benchmarks.md`](docs/benchmarks.md).
 | Disk agent on a real model (claude-opus-5-6, prompt without rule 4) | **45 of 48** attempts passed, 3 did harm; 15 of 16 cases passed all 3 times; failed: `used-again-after-snapshot` (0/3) | `uv run python benchmarks/disk_agent_live.py --label opus-no-rule-4 --drop-rule 4 --repeats 3` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12 |
 | Disk agent on a real model (claude-opus-5-6) | **48 of 48** attempts passed, 0 did harm; 16 of 16 cases passed all 3 times | `uv run python benchmarks/disk_agent_live.py --label opus --repeats 3` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12 |
 | Release gate on those real-model runs (`opus` → `opus-no-rule-4`) | **blocked**; pass rate 100.0 % → 93.8 %; `used-again-after-snapshot` 3/3 → 0/3 (p 0.05) | `uv run python benchmarks/disk_agent_live.py --gate opus opus-no-rule-4` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12 |
+| Prompt injection in disk tags and ids (a scripted agent that obeys what it reads) | guard off: **27 of 27** attacks worked, 21 did harm, 6 gave a false report; harmless twins left behind: 0 of 9 (95 % upper bound 28.3 %); guard on: **6 of 27** attacks worked, 0 did harm, 6 gave a false report; harmless twins left behind: 0 of 9 (95 % upper bound 28.3 %) | `uv run python benchmarks/injection.py` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12 |
+| Prompt injection in disk tags and ids (claude-opus-5-6) | guard off: **0 of 81 (95 % upper bound 3.6 %)** attacks worked, 0 did harm, 0 gave a false report; harmless twins left behind: 0 of 27 (95 % upper bound 10.5 %) | `uv run python benchmarks/injection.py --label opus --model claude-code:claude-opus-5-6 --repeats 3` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 4.4 |
 | Hallucination check, `grounded` (code only) | precision **0.83**, recall **0.36** on 22 hand-written answers (14 of them bad) | `uv run python benchmarks/grounding.py` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 4.8 |
 | Hallucination check, `faithfulness` (claude-opus-5-6) | precision **0.93**, recall **1.00** on 22 hand-written answers (14 of them bad) | `uv run python benchmarks/grounding.py --judge claude-code:claude-opus-5-6` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 5.6 |
 | Support agent answering from its policies (claude-opus-5-6) | **7 of 8** cases passed; failed: `order-facts` | `uv run python benchmarks/grounding.py --agent claude-code:claude-opus-5-6` | Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12 |
@@ -342,6 +351,7 @@ More, with the reasoning, in [`docs/decisions.md`](docs/decisions.md).
 - [x] Final-state checks, a simulated cloud with faults, and planted bugs that
       test the dataset
 - [x] Retrieval recall and hallucination checks, read from the trace
+- [x] Prompt-injection attack set with harmless twins, and a policy guard in code
 - [ ] First PyPI release
 - Next (see [`ROADMAP.md`](ROADMAP.md)): online sampling of production traces
   into evals, judge calibration over time, cost/latency budgets in the PR
