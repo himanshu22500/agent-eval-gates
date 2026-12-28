@@ -34,6 +34,6 @@ in the baseline).
 - Judge calibration: track judge agreement with human labels over time and
   warn when a rubric drifts.
 - Cost and latency budgets as first-class gate metrics in the PR comment.
-- Contract tests that run the same checks against the disk simulator and a
-  sandbox cloud account, so the simulator cannot drift from the real API.
+- Run the disk contract tests against a sandbox AWS account. Today EC2 is
+  mocked, which cannot show eventual consistency.
 - An OTLP receiver so the store can ingest spans from agents in any language.

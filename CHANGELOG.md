@@ -17,6 +17,10 @@ refuse versions they don't know:
 
 ### Added
 
+- `reference/disks/ec2.py`: the disk agent's five operations on AWS EC2 (optional
+  extra `aws`). `tests/test_disks_contract.py` runs the same checks against the
+  simulator and against EC2 as moto mocks it, then runs the scripted agent there
+  and reads the result back from EC2.
 - Property-based tests for the disk agent (`tests/test_disks_properties.py`).
   Hypothesis makes random accounts, faults, stale listings and edits by other
   people, runs one agent or several sharing a cloud in any order, and holds each

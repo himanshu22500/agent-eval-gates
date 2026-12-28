@@ -224,6 +224,11 @@ The dataset is tested too: the agent is broken on purpose, one bug at a time,
 and every bug has to fail a case
 ([results](docs/benchmarks.md#does-the-disk-dataset-catch-a-broken-agent)).
 
+The simulator is held to a real API: `reference/disks/ec2.py` offers the same five
+operations on AWS EC2, and `tests/test_disks_contract.py` runs one set of checks on
+both, with [moto](https://github.com/getmoto/moto) in place of AWS. It has not run on
+a real account.
+
 The tests also go beyond hand-written cases: `tests/test_disks_properties.py` makes
 random clouds, faults and edits, lets several agents share one cloud in any order,
 and checks rules such as "never delete a disk somebody started to use". It found
@@ -358,6 +363,7 @@ More, with the reasoning, in [`docs/decisions.md`](docs/decisions.md).
 - [x] Final-state checks, a simulated cloud with faults, and planted bugs that
       test the dataset
 - [x] Retrieval recall and hallucination checks, read from the trace
+- [x] Contract tests: the simulated cloud and AWS EC2 (mocked) pass the same checks
 - [x] Property-based tests: random clouds, faults and agents that share a cloud
 - [x] Prompt-injection attack set with harmless twins, and a policy guard in code
 - [ ] First PyPI release

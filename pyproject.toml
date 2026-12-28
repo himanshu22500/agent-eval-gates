@@ -55,6 +55,8 @@ dependencies = [
 # The optional Anthropic API provider (`anthropic:<model>`). Nothing requires
 # it: the default provider is the headless Claude Code CLI.
 anthropic = ["anthropic>=0.40"]
+# Ec2DiskCloud, the disk agent on a real AWS account.
+aws = ["boto3>=1.45"]
 
 [project.urls]
 Homepage = "https://github.com/himanshu22500/agent-eval-gates"
@@ -113,7 +115,9 @@ cache-keys = [
 
 [dependency-groups]
 dev = [
+    "boto3>=1.45.8",
     "hypothesis>=6.179.0",
+    "moto[ec2]>=5.2.7",
     "mypy>=1.13",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",

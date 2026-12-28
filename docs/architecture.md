@@ -836,6 +836,7 @@ unused disks, and a wrong delete cannot be undone.
 |---|---|
 | `cloud.py` | `CloudApi`, the five operations the agent needs, and `DiskCloud`, a simulated cloud with stale listings, throttling, lost responses and other people's edits. It records every delete that broke the policy. |
 | `agent.py`, `prompt.md` | `DiskAgent`: the tool loop and its rules. The final state goes on the trace with `set_environment`. |
+| `ec2.py` | `Ec2DiskCloud`: the same five operations on an AWS account (extra `aws`). `tests/test_disks_contract.py` runs one set of checks on it, mocked, and on the simulator. |
 | `guard.py` | An optional policy check between the agent's tools and any `CloudApi`; it refuses forbidden deletes. |
 | `scripted.py` | A rule-based agent without a model, and the planted bugs that test the dataset. |
 | `tests/test_disks_properties.py` | Random worlds for the agent and the simulator, checked against rules instead of expected values. |
