@@ -35,9 +35,9 @@ from agent_eval_gates.tracing import agent, tool
 class GroundedInTool(Scorer):
     """The output repeats ``field`` of every ``tool`` result in the trace."""
 
-    # The metric prefix: the report gets grounded.pass_rate and grounded.mean,
+    # The metric prefix: the report gets states_field.pass_rate and states_field.mean,
     # and a gate config can set rules on them.
-    name = "grounded"
+    name = "states_field"
 
     def applies(self, case: Case) -> bool:
         return isinstance(case.metadata.get("grounded_in"), dict)
@@ -119,4 +119,8 @@ DATASET = Dataset(
 if __name__ == "__main__":
     for fn in (grounded_agent, guessing_agent):
         report = asyncio.run(run_dataset(DATASET, fn, agent_name=fn.__name__))
-        print(fn.__name__, "grounded.pass_rate =", report.metrics["grounded.pass_rate"])
+        print(
+            fn.__name__,
+            "states_field.pass_rate =",
+            report.metrics["states_field.pass_rate"],
+        )

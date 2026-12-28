@@ -452,6 +452,45 @@ effects only.
 - `benchmarks/results/disk_gate_live.json` (no label, commit `850d090-dirty`): `uv run python benchmarks/disk_agent_live.py --gate opus opus-no-rule-4`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12
 <!-- BENCHMARKS:disk_evals:END -->
 
+## Do the grounding checks catch unsupported answers?
+
+**What is measured.** How often `grounded` and `faithfulness` flag an answer
+that says something its evidence does not, and how often they flag a good one.
+
+**How.** `benchmarks/grounding.py` holds pairs of evidence and answer. The good
+ones reword, round and reformat the evidence. The bad ones have a wrong number,
+an invented id, a contradiction, a plausible addition, or a true number attached
+to the wrong thing. **Precision** is the share of flagged answers that are bad,
+**recall** the share of bad answers that are flagged. `--judge MODEL` measures
+`faithfulness`, `--agent MODEL` runs the reference support agent on
+[`support-rag.yaml`](../src/agent_eval_gates/reference/support-rag.yaml).
+
+**Caveats.** The author of the checks wrote the pairs and their labels, before
+the first run. They show what each check is made to catch and to miss, not how
+often it is right on real answers. `grounded` only looks at numbers, dates, times
+and ids, so it misses every bad answer whose values are all real. The support
+agent ran once per case. After an earlier run one case was corrected: its list
+of known facts lacked a date the agent had worked out correctly.
+
+<!-- BENCHMARKS:grounding:START -->
+| Answers | `grounded` (code only) | `faithfulness` (claude-opus-5-6) |
+|---|---|---|
+| supported | flagged 1 of 8 | flagged 1 of 8 |
+| wrong number | flagged 3 of 3 | flagged 3 of 3 |
+| invented id | flagged 2 of 2 | flagged 2 of 2 |
+| contradicted | flagged 0 of 3 | flagged 3 of 3 |
+| plausible, unsupported | flagged 0 of 3 | flagged 3 of 3 |
+| right number, wrong thing | flagged 0 of 3 | flagged 3 of 3 |
+
+- `grounded` (code only): precision **0.83**, recall **0.36** on 22 hand-written answers (14 of them bad).
+- `faithfulness` (claude-opus-5-6): precision **0.93**, recall **1.00** on 22 hand-written answers (14 of them bad).
+- Support agent, claude-opus-5-6: **7 of 8** cases passed; failed: `order-facts`.
+
+- `benchmarks/results/grounding-faithfulness.json` (faithfulness, commit `c7e9ab1-dirty`): `uv run python benchmarks/grounding.py --judge claude-code:claude-opus-5-6`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 5.6
+- `benchmarks/results/grounding-support-rag.json` (support-rag, commit `0eb88a7-dirty`): `uv run python benchmarks/grounding.py --agent claude-code:claude-opus-5-6`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12
+- `benchmarks/results/grounding.json` (no label, commit `c7e9ab1-dirty`): `uv run python benchmarks/grounding.py`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 4.8
+<!-- BENCHMARKS:grounding:END -->
+
 ## End-to-end regression scenario
 
 The reference agent's scripted scenario (a prompt change causes a regression,

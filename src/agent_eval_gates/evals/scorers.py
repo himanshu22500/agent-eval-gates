@@ -526,7 +526,14 @@ class LLMJudge(Scorer):
 def default_scorers(
     judge: BaseProvider | None = None, cache: KVCache | None = None
 ) -> list[Scorer]:
-    """Every built-in scorer; the judge only when a provider is given."""
+    """Every built-in scorer; the model-backed ones only when a provider is given."""
+    # Imported here because grounding.py builds on this module.
+    from agent_eval_gates.evals.grounding import (
+        Faithfulness,
+        Grounded,
+        RetrievalRecall,
+    )
+
     scorers: list[Scorer] = [
         NoError(),
         ExactMatch(),
@@ -535,7 +542,9 @@ def default_scorers(
         JSONSchemaValid(),
         ToolCalls(),
         Environment(),
+        RetrievalRecall(),
+        Grounded(),
     ]
     if judge is not None:
-        scorers.append(LLMJudge(judge, cache=cache))
+        scorers += [Faithfulness(judge, cache=cache), LLMJudge(judge, cache=cache)]
     return scorers

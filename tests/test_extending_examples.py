@@ -58,19 +58,19 @@ async def test_custom_scorer_reads_tool_results_from_the_trace():
     example = load("custom_scorer")
 
     good = await example.run_dataset(example.DATASET, example.grounded_agent)
-    assert good.metrics["grounded.pass_rate"] == 1.0
+    assert good.metrics["states_field.pass_rate"] == 1.0
     assert good.metrics["pass_rate"] == 1.0
 
     bad = await example.run_dataset(example.DATASET, example.guessing_agent)
-    assert bad.metrics["grounded.pass_rate"] == 0.0
-    [score] = [s for s in bad.cases[0].scores if s.name == "grounded"]
+    assert bad.metrics["states_field.pass_rate"] == 0.0
+    [score] = [s for s in bad.cases[0].scores if s.name == "states_field"]
     assert "output omits status ['shipped']" in score.detail
 
     # Only cases that opt in through metadata are scored by it.
     plain = Case(id="plain", input={"order_id": "A1"})
     assert not example.GroundedInTool().applies(plain)
     names = [s.name for s in example.scorers()]
-    assert names[-1] == "grounded" and "no_error" in names
+    assert names[-1] == "states_field" and "no_error" in names
 
 
 # --- custom exporter ----------------------------------------------------------- #

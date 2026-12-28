@@ -63,9 +63,9 @@ from agent_eval_gates.llm.base import BaseProvider
 class GroundedInTool(Scorer):
     """The output repeats ``field`` of every ``tool`` result in the trace."""
 
-    # The metric prefix: the report gets grounded.pass_rate and grounded.mean,
+    # The metric prefix: the report gets states_field.pass_rate and states_field.mean,
     # and a gate config can set rules on them.
-    name = "grounded"
+    name = "states_field"
 
     def applies(self, case: Case) -> bool:
         return isinstance(case.metadata.get("grounded_in"), dict)
@@ -154,7 +154,7 @@ aeg gate run --report runs/current.json --baseline evals/baseline.json --config 
 version: 1
 metrics:
   pass_rate: {max_drop: 0.0}
-  grounded.pass_rate: {min: 1.0, optional: true}
+  states_field.pass_rate: {min: 1.0, optional: true}
 ```
 
 A metric named in the gate config but missing from the run fails the gate
@@ -353,6 +353,7 @@ provider in code:
 | Use | Call |
 |---|---|
 | Rubric judging | `LLMJudge(provider)`, or `default_scorers(judge=provider)` |
+| Checking claims against the evidence | `Faithfulness(provider)`, or `default_scorers(judge=provider)` |
 | Pairwise A/B | `PairwiseJudge(provider)` with `compare_reports(...)` |
 | Inferred regression expectations | `infer_expectations(digest, note=..., provider=provider)` |
 | Drafted fix proposals | `propose_fix(..., provider=provider)` |

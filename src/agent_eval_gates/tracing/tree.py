@@ -113,6 +113,40 @@ def tool_calls(spans: list[SpanRecord]) -> list[ToolCall]:
     return calls
 
 
+class Retrieval(BaseModel):
+    """One search the agent made, as the trace recorded it."""
+
+    source: str | None = None
+    query: Any = None
+    # The list ``set_documents`` was given, best match first. A string when the
+    # trace cut it short, ``None`` when it holds no documents at all (the search
+    # failed, or content capture is off).
+    documents: Any = None
+    error: str | None = None
+    span_id: str | None = None
+
+
+def retrievals(spans: list[SpanRecord]) -> list[Retrieval]:
+    """The agent's searches, in start order.
+
+    A search built from other searches (keyword and vector, then a merge) is
+    one search, the outermost: its documents are what the agent got.
+    """
+    by_id = {s.span_id: s for s in spans}
+    return [
+        Retrieval(
+            source=span.attributes.get(C.DATA_SOURCE_ID),
+            query=span.attributes.get(C.RETRIEVAL_QUERY),
+            documents=span.json_attribute(C.RETRIEVAL_DOCUMENTS),
+            error=(span.status_message or "error") if span.is_error else None,
+            span_id=span.span_id,
+        )
+        for span in sorted(spans, key=lambda s: (s.start_ns, s.span_id))
+        if span.operation == C.OP_RETRIEVAL
+        and not any(a.operation == C.OP_RETRIEVAL for a in _ancestors(span, by_id))
+    ]
+
+
 def agent_span(spans: list[SpanRecord]) -> SpanRecord | None:
     """The outermost ``invoke_agent`` span."""
     by_id = {s.span_id: s for s in spans}

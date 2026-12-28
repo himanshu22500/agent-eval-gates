@@ -78,7 +78,7 @@ flowchart LR
 |---|---|---|
 | `agent_eval_gates.tracing` | `conventions`, `sdk`, `export`, `store`, `redaction`, `mcp`, `tree`, `collector`, `viewer`, `web`, `cli` | The tracing contract, instrumentation, the export pipeline and exporters, sampling, redaction, MCP propagation, reading traces, the viewers. |
 | `agent_eval_gates.llm` | `base`, `claude_code`, `anthropic_api`, `fake` | One provider interface for every model call: the headless Claude Code CLI (default), an optional API adapter, a scripted provider for tests. |
-| `agent_eval_gates.evals` | `models`, `runner`, `scorers`, `pairwise`, `review`, `cache`, `report`, `cli`, `review_cli` | Datasets and run reports, the concurrent runner, scorers, the LLM judge, pairwise A/B, human review of the judge, the result cache. |
+| `agent_eval_gates.evals` | `models`, `runner`, `scorers`, `grounding`, `pairwise`, `review`, `cache`, `report`, `cli`, `review_cli` | Datasets and run reports, the concurrent runner, scorers, retrieval and hallucination checks, the LLM judge, pairwise A/B, human review of the judge, the result cache. |
 | `agent_eval_gates.testing` | one module | Dataset cases as pytest tests, a thin layer over the runner. |
 | `agent_eval_gates.gate` | `config`, `compare`, `report`, `cli` | Baseline comparison, the pass/fail verdict, the PR-comment report. |
 | `agent_eval_gates.fixloop` | `regression`, `infer`, `propose`, `cli` | A failing trace to a regression case, optional inferred expectations and a drafted fix. |
@@ -549,6 +549,9 @@ Scorer names are the metric prefixes, so they are stable.
 | `JSONSchemaValid` (`json_schema`) | `json_schema` | the output, or the JSON in it (also inside a ```json fence), validates (draft 2020-12) | 1 or 0 |
 | `ToolCalls` (`tool_calls`) | `tools`, `forbidden_tools` or `max_tool_calls` | every expected call present (with the given argument subset), the order holds (`exact`, `in_order`, `any_order`), no forbidden tool, at most `max_tool_calls` | share of checks met |
 | `Environment` (`environment`) | `environment` | every expected key of the state the run recorded with `set_environment` matches (objects as a subset, anything else equal); no recorded state fails | share of keys met |
+| `RetrievalRecall` (`retrieval`) | `relevant_documents`, `retrieval_k` | every listed document is in the first `k` results of some search the run made; a run without a search fails | recall@k |
+| `Grounded` (`grounded`) | `grounded`, `known_facts` | every number, date, time and id in the answer is in the evidence: the input, tool results, retrieved text, known facts. Code only | share of values found |
+| `Faithfulness` (`faithfulness`) | `faithfulness`, `known_facts` | nothing in the answer is contradicted, and the share of supported claims is at least the given one; a claim counts only with a quote that code finds in the evidence | share of claims supported |
 | `LLMJudge` (`judge`) | `rubric` | the 1-5 score is at least `judge_pass_score` (default 4) | `(score - 1) / 4` |
 
 `ToolCalls` matches expectations to calls with a maximum bipartite matching,
@@ -560,8 +563,8 @@ failure becomes a failed score (`judge error: ...`). **It does
 not call the model for a run that errored without output**: the score is a
 failure (`not judged: the run failed`) and no call is spent.
 
-`default_scorers(judge=None, cache=None)` returns all of them, the judge only
-when a provider is given. Custom scorers subclass `Scorer`; see
+`default_scorers(judge=None, cache=None)` returns all of them, the two that
+call a model (`faithfulness`, `judge`) only when a provider is given. Custom scorers subclass `Scorer`; see
 [extending](extending.md#1-a-custom-scorer).
 
 ## 12. Pairwise judging

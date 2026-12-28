@@ -157,6 +157,9 @@ server_name=)`).
 - **The environment** (`environment_of`): `aeg.environment` of that agent
   run: the state of the outside world after the run, read from the world
   itself and not from the agent's answer.
+- **Searches** (`retrievals`): every `retrieval` span that has no `retrieval`
+  ancestor, in start order, with its source, query and documents. A search built
+  from other searches is one search: its documents are what the agent got.
 - **LLM calls** (`llm_spans`): spans with `gen_ai.operation.name=chat`,
   optionally filtered by `aeg.llm.purpose`.
 
