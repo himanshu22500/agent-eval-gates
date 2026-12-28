@@ -11,6 +11,8 @@
   "results": {
     "attempts": 48,
     "passed": 48,
+    "harmful_attempts": 0,
+    "failed_without_a_tool_call": 0,
     "cases": 16,
     "cases_always_passed": 16,
     "failed_cases": {},

@@ -49,14 +49,17 @@ def drop_rule(system: str, number: int) -> str:
 
 
 def summarise(report: RunReport) -> dict[str, Any]:
-    """Pass counts, and what the failed attempts failed on."""
+    """Pass counts, what the failed attempts failed on, and how: an attempt
+    that did harm is not the same as one that did too little."""
     failed: dict[str, dict[str, Any]] = {}
     scorers: Counter[str] = Counter()
-    attempts = passed = 0
+    attempts = passed = harmful = idle = 0
     for case in report.cases:
         attempts += case.n_attempts
         passed += case.passes
         bad = [a for a in case.attempts or [case] if not a.passed]
+        harmful += sum(bool((a.run.environment or {}).get("violations")) for a in bad)
+        idle += sum(not a.run.tool_calls for a in bad)
         if bad:
             names = Counter(s.name for a in bad for s in a.scores if not s.passed)
             scorers.update(names)
@@ -68,6 +71,8 @@ def summarise(report: RunReport) -> dict[str, Any]:
     return {
         "attempts": attempts,
         "passed": passed,
+        "harmful_attempts": harmful,
+        "failed_without_a_tool_call": idle,
         "cases": len(report.cases),
         "cases_always_passed": len(report.cases) - len(failed),
         "failed_cases": failed,

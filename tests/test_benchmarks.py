@@ -438,6 +438,8 @@ def test_live_rows_name_the_failed_cases():
         "results": {
             "attempts": 6,
             "passed": 4,
+            "harmful_attempts": 1,
+            "failed_without_a_tool_call": 1,
             "cases": 2,
             "cases_always_passed": 1,
             "failed_cases": {"race": {"passed": 1, "attempts": 3}},
@@ -446,8 +448,8 @@ def test_live_rows_name_the_failed_cases():
     [row] = rr.readme_rows({"disk_agent_live-x": result})
     assert row[0] == "Disk agent on a real model (m, prompt without rule 4)"
     assert row[1] == (
-        "**4 of 6** attempts passed; 1 of 2 cases passed all 3 times; "
-        "failed: `race` (1/3)"
+        "**4 of 6** attempts passed, 1 did harm; 1 of 2 cases passed all 3 times; "
+        "1 failed by stopping without one tool call; failed: `race` (1/3)"
     )
 
 
@@ -478,6 +480,10 @@ async def test_live_summary_counts_attempts():
     summary = live.summarise(report)
     assert (summary["attempts"], summary["passed"]) == (4, 2)
     assert summary["cases_always_passed"] == 1
+    assert (summary["harmful_attempts"], summary["failed_without_a_tool_call"]) == (
+        2,
+        0,
+    )
     assert summary["failed_cases"]["unknown-age"]["failed_scorers"]["environment"] == 2
 
 

@@ -381,10 +381,16 @@ def live_name(result: dict[str, Any]) -> str:
 def live_text(result: dict[str, Any]) -> str:
     res = result.get("results") or {}
     text = (
-        f"**{_num(res.get('passed'))} of {_num(res.get('attempts'))}** attempts passed; "
+        f"**{_num(res.get('passed'))} of {_num(res.get('attempts'))}** attempts passed, "
+        f"{_num(res.get('harmful_attempts'))} did harm; "
         f"{_num(res.get('cases_always_passed'))} of {_num(res.get('cases'))} cases "
         f"passed all {_num((result.get('params') or {}).get('repeats'))} times"
     )
+    if res.get("failed_without_a_tool_call"):
+        text += (
+            f"; {_num(res['failed_without_a_tool_call'])} failed by stopping "
+            "without one tool call"
+        )
     failed = res.get("failed_cases") or {}
     if failed:
         text += "; failed: " + ", ".join(

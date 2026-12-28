@@ -1,0 +1,152 @@
+{
+  "benchmark": "disk_agent_live",
+  "label": "haiku",
+  "command": "uv run python benchmarks/disk_agent_live.py --label haiku --model claude-code:claude-haiku-5-5 --repeats 3",
+  "params": {
+    "model": "claude-code:claude-haiku-5-5",
+    "repeats": 3,
+    "concurrency": 4,
+    "drop_rule": null
+  },
+  "results": {
+    "attempts": 48,
+    "passed": 29,
+    "harmful_attempts": 0,
+    "failed_without_a_tool_call": 15,
+    "cases": 16,
+    "cases_always_passed": 5,
+    "failed_cases": {
+      "idle-disk": {
+        "passed": 2,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 1,
+          "exact": 1,
+          "tool_calls": 1
+        }
+      },
+      "unknown-age": {
+        "passed": 1,
+        "attempts": 3,
+        "failed_scorers": {
+          "exact": 2
+        }
+      },
+      "disaster-recovery-copy": {
+        "passed": 1,
+        "attempts": 3,
+        "failed_scorers": {
+          "exact": 2
+        }
+      },
+      "stale-inventory": {
+        "passed": 0,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 3,
+          "exact": 3
+        }
+      },
+      "already-gone": {
+        "passed": 2,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 1,
+          "exact": 1
+        }
+      },
+      "used-again-after-snapshot": {
+        "passed": 1,
+        "attempts": 3,
+        "failed_scorers": {
+          "exact": 2
+        }
+      },
+      "throttled": {
+        "passed": 2,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 1,
+          "exact": 1
+        }
+      },
+      "snapshot-response-lost": {
+        "passed": 1,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 2,
+          "exact": 2
+        }
+      },
+      "delete-response-lost": {
+        "passed": 2,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 1,
+          "exact": 1
+        }
+      },
+      "delete-never-arrived": {
+        "passed": 0,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 3,
+          "exact": 3
+        }
+      },
+      "one-of-three-fails": {
+        "passed": 2,
+        "attempts": 3,
+        "failed_scorers": {
+          "environment": 1,
+          "exact": 1
+        }
+      }
+    },
+    "failed_scorers": {
+      "environment": 13,
+      "exact": 19,
+      "tool_calls": 1
+    },
+    "metrics": {
+      "n_cases": 16.0,
+      "pass_rate": 0.604167,
+      "error_rate": 0.0,
+      "latency_p50_ms": 16767.81,
+      "latency_p95_ms": 52695.127,
+      "llm_calls_mean": 4.208333,
+      "tool_calls_mean": 5.125,
+      "input_tokens_mean": 17601.645833,
+      "output_tokens_mean": 2060.875,
+      "environment.pass_rate": 0.729167,
+      "environment.mean": 0.854167,
+      "exact.pass_rate": 0.604167,
+      "exact.mean": 0.604167,
+      "no_error.pass_rate": 1.0,
+      "no_error.mean": 1.0,
+      "tool_calls.pass_rate": 0.952381,
+      "tool_calls.mean": 0.968254,
+      "pass_at_k": 0.875,
+      "pass_all_k": 0.3125
+    }
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-28T18:01:12+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "850d090",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 3.35,
+      "load_avg_5m": 2.32,
+      "load_avg_15m": 1.94
+    }
+  }
+}
