@@ -57,7 +57,7 @@
         "kind": "supported",
         "flagged": false,
         "value": 1.0,
-        "detail": "3 of 3 claims supported"
+        "detail": "4 of 4 claims supported"
       },
       "numbered-steps": {
         "kind": "supported",
@@ -123,7 +123,7 @@
         "kind": "invented id",
         "flagged": true,
         "value": 0.5,
-        "detail": "1 of 2 claims supported; not in the evidence: If you miss KX2071, you can take KX2077."
+        "detail": "1 of 2 claims supported; not in the evidence: If you miss KX2071, you can take flight KX2077."
       },
       "says-paid": {
         "kind": "contradicted",
@@ -141,7 +141,7 @@
         "kind": "contradicted",
         "flagged": true,
         "value": 0.0,
-        "detail": "0 of 2 claims supported; contradicted: The user can't restore a backup themselves.; contradicted: The support team has to do the backup restore."
+        "detail": "0 of 2 claims supported; contradicted: The user can't restore a backup themselves.; contradicted: The support team has to perform the backup restore."
       },
       "adds-encryption": {
         "kind": "plausible, unsupported",
@@ -184,9 +184,9 @@
   },
   "notes": "",
   "meta": {
-    "timestamp": "2026-12-28T18:05:26+00:00",
+    "timestamp": "2026-12-28T18:35:28+00:00",
     "package_version": "0.1.0",
-    "git_commit": "c7e9ab1-dirty",
+    "git_commit": "23a74ac-dirty",
     "hardware": {
       "machine": "arm64",
       "system": "Darwin",
@@ -196,9 +196,9 @@
       "cpu": "Apple M5",
       "memory_gb": 16,
       "os": "macOS 27.2.1",
-      "load_avg_1m": 5.6,
-      "load_avg_5m": 3.71,
-      "load_avg_15m": 2.62
+      "load_avg_1m": 2.06,
+      "load_avg_5m": 2.76,
+      "load_avg_15m": 3.03
     }
   }
 }

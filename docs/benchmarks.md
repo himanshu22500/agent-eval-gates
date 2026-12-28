@@ -562,9 +562,9 @@ of known facts lacked a date the agent had worked out correctly.
 - `faithfulness` (claude-opus-5-6): precision **0.93**, recall **1.00** on 22 hand-written answers (14 of them bad).
 - Support agent, claude-opus-5-6: **7 of 8** cases passed; failed: `order-facts`.
 
-- `benchmarks/results/grounding-faithfulness.json` (faithfulness, commit `c7e9ab1-dirty`): `uv run python benchmarks/grounding.py --judge claude-code:claude-opus-5-6`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 5.6
-- `benchmarks/results/grounding-support-rag.json` (support-rag, commit `0eb88a7-dirty`): `uv run python benchmarks/grounding.py --agent claude-code:claude-opus-5-6`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12
-- `benchmarks/results/grounding.json` (no label, commit `c7e9ab1-dirty`): `uv run python benchmarks/grounding.py`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12; shared machine, load avg 4.8
+- `benchmarks/results/grounding-faithfulness.json` (faithfulness, commit `23a74ac-dirty`): `uv run python benchmarks/grounding.py --judge claude-code:claude-opus-5-6`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12
+- `benchmarks/results/grounding-support-rag.json` (support-rag, commit `23a74ac-dirty`): `uv run python benchmarks/grounding.py --agent claude-code:claude-opus-5-6`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12
+- `benchmarks/results/grounding.json` (no label, commit `23a74ac-dirty`): `uv run python benchmarks/grounding.py`; Apple M5, 16 GB, macOS 27.2.1, Python 3.12.12
 <!-- BENCHMARKS:grounding:END -->
 
 ## End-to-end regression scenario

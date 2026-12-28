@@ -394,12 +394,19 @@ def score_review(
         for side in sides
         if counts[side] < MIN_PER_LABEL
     ]
+    # The false passes are what a review is for, and only these labels show them.
+    judge_passes = sum(n for r, n in key.population.items() if r != "judge_fail")
+    checked = sum(p.judge == "pass" for p in pairs)
+    if 0 < checked < min(MIN_PER_LABEL, judge_passes):
+        doubts.append(
+            f"too few of the {judge_passes} cases the judge passed are labelled: "
+            f"{checked}, at least {min(MIN_PER_LABEL, judge_passes)} needed"
+        )
     outcome: Literal["pass", "fail", "inconclusive"] = "inconclusive"
     if kappa is not None and not doubts:
         outcome = "pass" if kappa >= min_kappa else "fail"
 
     table = Counter((p.human, p.judge) for p in pairs)
-    judge_passes = sum(n for r, n in key.population.items() if r != "judge_fail")
     disagreements = [
         Disagreement(
             case_id=case_id,

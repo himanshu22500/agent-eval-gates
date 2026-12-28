@@ -87,8 +87,9 @@ you.
 
 ## How many labels
 
-At least 10 `pass` and 10 `fail` labels, or `score` refuses to conclude. Kappa
-hangs on the rarer of the two: with three failures, one label decides the
+At least 10 `pass` and 10 `fail` labels, and at least 10 labels on cases the judge
+passed (all of them if it passed fewer), or `score` refuses to conclude. Kappa
+hangs on the rarer label: with three failures, one label decides the
 result. When your agent rarely fails, review a run on harder cases, or of an
 older, worse version.
 

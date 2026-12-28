@@ -223,6 +223,16 @@ async def test_environment_scorer_compares_only_the_keys_given():
     assert score.detail == "a: expected [1, 2], got [1]"
 
 
+async def test_an_empty_expected_object_is_met_only_by_an_empty_one():
+    async def passes(expected, recorded):
+        run = AgentRun(case_id="c", environment=recorded)
+        return (await Environment().score(environment_case(**expected), run)).passed
+
+    assert await passes({"snapshots": {}}, {"snapshots": {}, "deleted": []})
+    assert not await passes({"snapshots": {}}, {"snapshots": {"d1": 2}})
+    assert await passes({}, {}) and not await passes({}, {"deleted": ["d1"]})
+
+
 async def test_environment_scorer_fails_when_nothing_was_recorded():
     score = await Environment().score(environment_case(a=1), AgentRun(case_id="c"))
     assert not score.passed

@@ -22,7 +22,9 @@ dataset format, one gate, one loop from failure to test.
 
 See the README roadmap for what has landed. Most recently: final-state checks
 and a disk clean-up agent on a simulated cloud that fails (`reference/disks`),
-with planted bugs that test the dataset itself. Before that: flaky-case
+tested with planted bugs, random worlds, prompt-injection attacks and a contract
+test against mocked EC2; retrieval and hallucination checks; human review of the
+judge; evals as pytest tests. Before that: flaky-case
 detection (`aeg eval run --repeats N`, pass@k / pass^k, and a gate that
 counts a case as regressed only when it fails significantly more often than
 in the baseline).
@@ -36,4 +38,6 @@ in the baseline).
 - Cost and latency budgets as first-class gate metrics in the PR comment.
 - Run the disk contract tests against a sandbox AWS account. Today EC2 is
   mocked, which cannot show eventual consistency.
+- Give the disk agent's prompt the two rules that the property tests found missing,
+  and measure the real models again.
 - An OTLP receiver so the store can ingest spans from agents in any language.

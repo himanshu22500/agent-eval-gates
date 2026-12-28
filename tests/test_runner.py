@@ -15,6 +15,7 @@ from agent_eval_gates.evals.cache import KVCache
 from agent_eval_gates.evals.models import Case, Dataset, Expected
 from agent_eval_gates.evals.report import to_markdown
 from agent_eval_gates.evals.runner import (
+    RUN_NAMESPACE,
     EvalRunner,
     agent_version_of,
     load_agent,
@@ -256,7 +257,7 @@ async def test_run_cache_needs_a_version(tmp_path):
 
     await runner.run(data, support)  # no version: never cached
     await runner.run(data, support)
-    assert len(calls) == 2 and cache.count("run") == 0
+    assert len(calls) == 2 and cache.count(RUN_NAMESPACE) == 0
 
     first = await runner.run(data, support, agent_version="v1")
     again = await runner.run(data, support, agent_version="v1")
@@ -413,7 +414,7 @@ async def test_each_attempt_has_its_own_cache_entry(tmp_path):
     again = await EvalRunner([], cache=cache, repeats=3).run(
         data, counted, agent_version="v1"
     )
-    assert len(calls) == 3 and cache.count("run") == 3
+    assert len(calls) == 3 and cache.count(RUN_NAMESPACE) == 3
     assert all(a.run.cached for a in again.cases[0].attempts)
 
 

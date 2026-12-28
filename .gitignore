@@ -13,3 +13,4 @@ benchmarks/.cache/
 coverage.xml
 htmlcov/
 .deepeval/
+.hypothesis/

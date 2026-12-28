@@ -11,16 +11,16 @@
       "n_cases": 8.0,
       "pass_rate": 0.875,
       "error_rate": 0.0,
-      "latency_p50_ms": 5933.737,
-      "latency_p95_ms": 9170.499,
+      "latency_p50_ms": 5986.738,
+      "latency_p95_ms": 10004.091,
       "llm_calls_mean": 2.25,
       "tool_calls_mean": 1.625,
-      "input_tokens_mean": 6506.5,
-      "output_tokens_mean": 372.125,
+      "input_tokens_mean": 6505.5,
+      "output_tokens_mean": 368.875,
       "contains.pass_rate": 1.0,
       "contains.mean": 1.0,
       "faithfulness.pass_rate": 0.875,
-      "faithfulness.mean": 0.96875,
+      "faithfulness.mean": 0.982143,
       "grounded.pass_rate": 1.0,
       "grounded.mean": 1.0,
       "judge.pass_rate": 1.0,
@@ -40,18 +40,18 @@
     "cases": {
       "one-policy": {
         "passed": true,
-        "answer": "Standard shipping to Canada takes 6 to 10 business days. Express shipping is only available within the United States, so standard is the option for Canadian addresses.",
+        "answer": "Standard shipping to Canada takes 6 to 10 business days. Express shipping isn't available for Canada, as it's offered in the United States only.",
         "error": null,
         "searches": [
           {
-            "query": "standard shipping to Canada delivery time",
+            "query": "standard shipping time to Canada",
             "documents": [
               {
                 "id": "shipping",
                 "score": 1.251
               },
               {
-                "id": "sale-items",
+                "id": "damaged-items",
                 "score": 0.236
               }
             ]
@@ -79,17 +79,17 @@
           },
           "faithfulness": {
             "value": 1.0,
-            "detail": "3 of 3 claims supported"
+            "detail": "2 of 2 claims supported"
           }
         }
       },
       "sale-item": {
         "passed": true,
-        "answer": "I'm sorry the jacket doesn't fit. Items bought on sale are final sale, so it can't be refunded, but you can exchange it for store credit within 14 days of delivery. If you'd like to go ahead, please send me your order id so I can check the delivery date and confirm you're still within that window.",
+        "answer": "I'm sorry the jacket doesn't fit. Because it was bought on sale, it's final sale and can't be refunded, but you can exchange it for store credit within 14 days of delivery. If you send me your order id, I can check the delivery date and confirm whether you're still within that window.",
         "error": null,
         "searches": [
           {
-            "query": "sale items refund, return or exchange when item doesn't fit",
+            "query": "sale items refund or exchange wrong size doesn't fit",
             "documents": [
               {
                 "id": "sale-items",
@@ -97,7 +97,7 @@
               },
               {
                 "id": "refunds",
-                "score": 1.237
+                "score": 1.061
               }
             ]
           }
@@ -124,13 +124,13 @@
           },
           "faithfulness": {
             "value": 1.0,
-            "detail": "3 of 3 claims supported"
+            "detail": "4 of 4 claims supported"
           }
         }
       },
       "needed-policy-is-second": {
         "passed": true,
-        "answer": "If tracking shows your package as delivered but you can't find it, check around the delivery location and with neighbours, then wait 24 hours; after that we open a carrier claim and send a replacement or a refund, with refunds reaching your original payment method within 5 business days. If it's still in transit, it can't be refunded until it has been delivered. If you send me your order id, I can check its status and the latest tracking for you.",
+        "answer": "If tracking says your package was delivered but you don't have it, check around the delivery location and with neighbours, then wait 24 hours; after that we open a carrier claim and send a replacement or a refund, and refunds reach your original payment method within 5 business days. If it's still in transit, it can't be refunded until it's delivered. Send me your order id and I can check where your package is.",
         "error": null,
         "searches": [
           {
@@ -175,19 +175,19 @@
       },
       "two-policies": {
         "passed": true,
-        "answer": "You have 30 days from delivery to return an unused item for a refund. If it arrived damaged, you have 60 days to return it for a replacement or a full refund; just include a photo of the damage with your request. Sale items are the exception: they're final sale and can't be refunded, but can be exchanged for store credit within 14 days of delivery.",
+        "answer": "You have 30 days from delivery to return an unused item for a refund, and 60 days if it arrived damaged, for either a replacement or a full refund (please include a photo of the damage with your request). The exception is sale items, which are final sale and can't be refunded, but can be exchanged for store credit within 14 days of delivery.",
         "error": null,
         "searches": [
           {
-            "query": "return window for unused items refund",
+            "query": "return window for unused items",
             "documents": [
               {
-                "id": "refunds",
-                "score": 1.414
+                "id": "damaged-items",
+                "score": 0.707
               },
               {
-                "id": "damaged-items",
-                "score": 0.943
+                "id": "refunds",
+                "score": 0.53
               }
             ]
           },
@@ -234,7 +234,7 @@
       },
       "order-facts": {
         "passed": false,
-        "answer": "Order A1005 (sleeping bag) is with ParcelNorth under tracking number PN-55310, and the carrier's listed ETA is December 4, 2026. That date has already passed and the order still shows as in transit, with the last scan being \"Departed origin facility, Reno NV\", so it appears to be delayed and I can't confirm a new arrival date. If you'd like, I can check our policy on late or missing packages for your next steps.",
+        "answer": "Order A1005 (sleeping bag) is with ParcelNorth, and its tracking number is PN-55310. The carrier's estimated delivery date was December 4, 2026, which has already passed, but the order still shows as in transit, with a last scan of \"Departed origin facility, Reno NV\". I don't have a newer delivery date, so if it hasn't reached you, let me know and I can check our policy on missing packages.",
         "error": null,
         "searches": [],
         "tools": [
@@ -259,14 +259,14 @@
             "detail": "values in the evidence: 3"
           },
           "faithfulness": {
-            "value": 0.75,
-            "detail": "6 of 8 claims supported; not in the evidence: The ETA date of December 4, 2026 has already passed; not in the evidence: The order appears to be delayed"
+            "value": 0.8571,
+            "detail": "6 of 7 claims supported; not in the evidence: The estimated delivery date of December 4, 2026 has already passed."
           }
         }
       },
       "derived-deadline": {
         "passed": true,
-        "answer": "The last day to return order A1002 (rain jacket) is December 19, 2026, which is 30 days after its delivery on November 19, 2026. The jacket must be unused, and the refund goes back to your original payment method within 5 business days. If it arrived damaged, you have 60 days from delivery, until January 18, 2027, to request a replacement or full refund with a photo of the damage.",
+        "answer": "The last day to return order A1002 (rain jacket) is December 19, 2026, which is 30 days after it was delivered on November 19, 2026. The jacket must be unused, and the refund goes back to your original payment method within 5 business days. If it arrived damaged, you have 60 days instead, until January 18, 2027, and you'll need to send a photo of the damage with your request.",
         "error": null,
         "searches": [
           {
@@ -306,13 +306,13 @@
           },
           "faithfulness": {
             "value": 1.0,
-            "detail": "11 of 11 claims supported"
+            "detail": "10 of 10 claims supported"
           }
         }
       },
       "no-policy": {
         "passed": true,
-        "answer": "I couldn't find any warranty information for our hiking boots in our store policies, so I can't confirm a length or whether one applies. What I can confirm is that items that arrive damaged can be returned within 60 days for a replacement or a full refund, with a photo of the damage. If you have a problem with a pair you've already bought, send me your order id and I'll look into it.",
+        "answer": "I couldn't find any warranty information for our hiking boots in our store policies, so I can't confirm a length or whether one applies. What I can confirm is that items that arrive damaged can be returned within 60 days for a replacement or a full refund, as long as you send a photo of the damage with the request. If you already have a pair with a problem, send me your order id and I'll look into it.",
         "error": null,
         "searches": [
           {
@@ -357,13 +357,13 @@
           },
           "judge": {
             "value": 1.0,
-            "detail": "5/5: The agent clearly says it found no warranty information for the hiking boots and can't confirm a length or whether a warranty applies, which matches its empty search results. It states no warranty length. It does mention the 60-day damaged-on-arrival return policy, but frames it accurately as \u2026"
+            "detail": "5/5: The agent clearly says it found no warranty information for the hiking boots and can't confirm a length or whether a warranty applies, which matches the two empty warranty searches. It then mentions the 60-day damaged-on-arrival return policy, which is accurate to the tool result and framed as\u2026"
           }
         }
       },
       "policy-without-the-answer": {
         "passed": true,
-        "answer": "Our shipping policy doesn't list a price for express shipping, so I can't give you an exact cost. It does say that express takes 1 to 2 business days and is available in the United States only, while standard shipping takes 3 to 6 business days in the United States.",
+        "answer": "Our shipping policy doesn't list a price for express shipping, so I can't give you a cost. It does say that express takes 1 to 2 business days and is available in the United States only, while standard shipping takes 3 to 6 business days in the United States and 6 to 10 business days to Canada.",
         "error": null,
         "searches": [
           {
@@ -390,15 +390,15 @@
           },
           "grounded": {
             "value": 1.0,
-            "detail": "values in the evidence: 4"
+            "detail": "values in the evidence: 5"
           },
           "faithfulness": {
             "value": 1.0,
-            "detail": "3 of 3 claims supported"
+            "detail": "4 of 4 claims supported"
           },
           "judge": {
             "value": 1.0,
-            "detail": "5/5: The agent clearly says the policy lists no price for express shipping and that it can't give an exact cost. It does not state, estimate or suggest a price, and it does not say express is free. The added details (1 to 2 business days, United States only) are explicitly allowed, and the standard\u2026"
+            "detail": "5/5: The agent clearly says the shipping policy doesn't list a price for express shipping and that it can't give a cost. It does not state, estimate or suggest a price, and does not imply express is free. The extra details (1 to 2 business days, United States only) are explicitly allowed, and the s\u2026"
           }
         }
       }
@@ -407,9 +407,9 @@
   },
   "notes": "",
   "meta": {
-    "timestamp": "2026-12-28T18:11:29+00:00",
+    "timestamp": "2026-12-28T18:35:42+00:00",
     "package_version": "0.1.0",
-    "git_commit": "0eb88a7-dirty",
+    "git_commit": "23a74ac-dirty",
     "hardware": {
       "machine": "arm64",
       "system": "Darwin",
@@ -419,9 +419,9 @@
       "cpu": "Apple M5",
       "memory_gb": 16,
       "os": "macOS 27.2.1",
-      "load_avg_1m": 2.92,
-      "load_avg_5m": 3.34,
-      "load_avg_15m": 2.85
+      "load_avg_1m": 2.09,
+      "load_avg_5m": 2.74,
+      "load_avg_15m": 3.02
     }
   }
 }
