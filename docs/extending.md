@@ -20,7 +20,8 @@ exercises all of them in the offline suite.
 
 The reference disk agent runs on any cloud that implements
 `reference.disks.cloud.CloudApi`: `DiskAgent(model).run(cloud)`. `ec2.py` next to it
-is AWS.
+is AWS. To use a scorer inside another eval tool, see
+[`examples/integrations/`](../examples/integrations/).
 
 What the `aeg` command line accepts: agents (any of the three shapes in
 section 6) and, through settings, the built-in exporters and redactors. It

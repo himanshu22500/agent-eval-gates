@@ -164,6 +164,11 @@ A failed `retrieval` points at the search; a passed one with a failed
 `src/agent_eval_gates/reference/support-rag.yaml`; how often the two checks are right
 is [measured on a small, hand-written set](docs/benchmarks.md#do-the-grounding-checks-catch-unsupported-answers).
 
+Already using DeepEval or promptfoo? [`examples/integrations/`](examples/integrations/)
+runs the disk cases in both, with this project's final-state scorer as a custom check.
+[The comparison](docs/integrations/eval-tools.md) says where each tool is the better
+choice.
+
 The agent can be any callable, or an async context manager that yields one
 (for an agent that holds an MCP session). See
 [`examples/`](examples/) for a gate config and a GitHub workflow, and
@@ -363,6 +368,7 @@ More, with the reasoning, in [`docs/decisions.md`](docs/decisions.md).
 - [x] Final-state checks, a simulated cloud with faults, and planted bugs that
       test the dataset
 - [x] Retrieval recall and hallucination checks, read from the trace
+- [x] The same cases in DeepEval and promptfoo, and a comparison
 - [x] Contract tests: the simulated cloud and AWS EC2 (mocked) pass the same checks
 - [x] Property-based tests: random clouds, faults and agents that share a cloud
 - [x] Prompt-injection attack set with harmless twins, and a policy guard in code

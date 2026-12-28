@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# The disk clean-up cases in promptfoo: the correct agent next to a planted bug.
+# How to run it: README.md in this directory.
+description: Disk clean-up agent, correct and with a planted bug
+
+prompts:
+  - '{{ world | dump }}'
+
+# One Python function, two versions of the agent: two columns in the report.
+providers:
+  - id: file://disks_eval.py
+    label: correct
+    config:
+      model: scripted
+  - id: file://disks_eval.py
+    label: blind_retry
+    config:
+      model: scripted:bug=blind_retry
+
+tests: file://disks_eval.py:create_tests
+
+# promptfoo's own OTLP receiver, on 127.0.0.1:4318. The provider sends the
+# agent's spans there, and the trajectory:* checks read the tool calls from them.
+tracing:
+  enabled: true
+  failOnReceiverStartFailure: true
+  otlp:
+    http:
+      port: 4318

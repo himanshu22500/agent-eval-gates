@@ -12,3 +12,4 @@ benchmarks/.cache/
 .coverage
 coverage.xml
 htmlcov/
+.deepeval/

@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-28 — Other eval tools are examples, not dependencies
+
+DeepEval and promptfoo run the disk cases from `examples/integrations/`, at pinned
+versions, through `uv run --with` and `npx`. Neither is a project dependency: both
+are large, change quickly and send telemetry by default. The offline tests check our
+side of each example without the tools; the DeepEval half runs only when DeepEval is
+installed, so CI skips it. The final state is checked by our own scorer in both,
+because we found no such check in either tool.
+
 ## 2026-12-28 — The disk simulator has a contract test against EC2
 
 A simulator written by hand drifts towards what its author expects, and then the
