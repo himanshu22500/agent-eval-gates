@@ -52,6 +52,13 @@ refuse versions they don't know:
   model (`AEG_AGENT_MODEL=scripted:flake=0.2,seed=7`).
 - `aeg.eval.attempt` on the root span of each attempt of a repeated case.
 
+### Fixed
+
+- `EvalRunner` started a case inside whatever span the caller had open, so
+  cases and attempts that ran at the same time read each other's tool calls:
+  `forbidden_tools` and `max_tool_calls` could pass wrongly. Each attempt now
+  always starts a trace of its own.
+
 ## [0.1.0] - unreleased
 
 The first release: tracing, evals, a release gate and a fix loop for LLM

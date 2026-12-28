@@ -39,6 +39,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
+from opentelemetry.context import Context
 from opentelemetry.trace import (
     Span,
     SpanKind,
@@ -264,6 +265,9 @@ class EvalRunner:
             attributes[C.AEG_INPUT] = _json_text(case.input)
         with ctx.tracer.start_as_current_span(
             f"eval case {case.id}",
+            # Always a new trace: the caller may have a span open, and attempts
+            # that share a trace id would read each other's tool calls.
+            context=Context(),
             kind=SpanKind.INTERNAL,
             attributes=attributes,
             record_exception=False,

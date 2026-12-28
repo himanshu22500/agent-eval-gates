@@ -4,6 +4,7 @@ timeouts, the run cache, evaluation events, loading agents, the report."""
 from __future__ import annotations
 
 import asyncio
+import itertools
 import re
 import threading
 import time
@@ -23,6 +24,7 @@ from agent_eval_gates.evals.scorers import NoError, ToolCalls, default_scorers
 from agent_eval_gates.llm import FakeProvider
 from agent_eval_gates.tracing import agent, tool
 from agent_eval_gates.tracing import conventions as C
+from agent_eval_gates.tracing.sdk import get_tracer
 
 
 @tool()
@@ -355,6 +357,27 @@ async def test_repeats_run_every_case_n_times(spans):
     traces = {a.run.trace_id for a in flaky.attempts}
     assert traces == {f"{r.context.trace_id:032x}" for r in roots}
     assert len(traces) == 4
+
+
+async def test_attempts_do_not_join_the_caller_s_trace(spans):
+    """A test runner or a job may have a span open already. Attempts that share
+    its trace would read each other's tool calls."""
+    attempts = itertools.count(1)
+
+    @agent("a")
+    async def run(order_id):
+        for _ in range(next(attempts)):  # one call, then two, then three
+            lookup_order(order_id)
+            await asyncio.sleep(0.01)
+
+    case = Case(id="c1", input="A1", expected=Expected(max_tool_calls=1))
+    with get_tracer().start_as_current_span("caller"):
+        runner = EvalRunner(default_scorers(), repeats=3, concurrency=3)
+        report = await runner.run(dataset(case), run)
+    (result,) = report.cases
+    assert len({a.run.trace_id for a in result.attempts}) == 3
+    assert sorted(len(a.run.tool_calls) for a in result.attempts) == [1, 2, 3]
+    assert result.passes == 1
 
 
 async def test_a_single_attempt_is_not_numbered(spans):
