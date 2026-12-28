@@ -140,7 +140,8 @@ def metrics_for(case: Case) -> list[BaseMetric]:
     """The deterministic metrics; the tool metrics only where a case has a path."""
     metrics: list[BaseMetric] = [ExactMatchMetric(), FinalState()]
     if case.expected.tools:
-        # This metric only compares names here, but its constructor builds a model,
+        # This metric only compares names here (not the snapshot's name, which
+        # `idle-disk` also expects), but its constructor builds a model,
         # and the default one needs OPENAI_API_KEY. The fake one is never called.
         unused = ProviderLLM(FakeProvider())
         metrics.append(

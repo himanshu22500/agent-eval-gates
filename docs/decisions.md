@@ -2,6 +2,28 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-29 — A review broke the disk agent's checks, and they changed
+
+An AI agent that had not seen the code before was asked to get a broken disk agent
+past the checks. It found five ways. All are closed, each with a test:
+
+- **A snapshot is finished only once a read says so.** The simulator used to finish
+  it together with the last "pending" answer. An agent that got tired of waiting and
+  deleted anyway passed every case and every random world.
+- **The guard trusts only snapshots it saw being made.** It used to note the disk's
+  current state for a name that already existed, so an old backup counted as fresh.
+  Now it refuses, which can keep a disk that was in fact safe to delete.
+- **An agent's version names its model.** It was a hash of the prompt, so `--cache`
+  gave the correct agent's results to a broken one.
+- **Two rules had no case**: do not try to delete a locked disk, and the name a
+  snapshot must have. Neither shows in the state or the report, only in the tool path.
+- **The three agents that passed every case are now planted bugs**, so the dataset
+  stays tested for them.
+
+Kept as known limits in `ec2.py`: a volume that was used and freed again while its
+snapshot ran shows only in a fresh idle age, and nothing waits between two reads of a
+slow snapshot.
+
 ## 2026-12-28 — Other eval tools are examples, not dependencies
 
 DeepEval and promptfoo run the disk cases from `examples/integrations/`, at pinned
@@ -26,7 +48,8 @@ against the simulator and against EC2 through boto3, with moto in place of AWS.
   creation time is not its idle age, so without ages from the caller the agent
   deletes nothing.
 - **There is no default account.** The caller passes a session, because the agent
-  deletes things in it.
+  deletes things in it. The whole test suite runs without an AWS login, not only this
+  file, because boto3 finds a developer's own login by itself.
 - **moto is not EC2.** It models the calls and the errors, not eventual consistency
   or timing. Nothing here has run on a real account; the differences we know of are
   listed at the top of `ec2.py`.

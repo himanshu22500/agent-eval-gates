@@ -5,7 +5,8 @@
 rules in ``tests/test_disks_properties.py``, which nobody wrote for a certain
 bug: every search starts from its own seed and stops at the first world where
 the broken agent breaks a rule. It also searches for a world that breaks the
-correct agent, alone and sharing a cloud, and expects to find none.
+correct agent, alone and sharing a cloud, and expects to find none. The bugs that
+leave no trace in the state or the report are not searched for; the result lists them.
 
 Offline, no model is called. The same code, seeds and Hypothesis version give
 the same counts.
@@ -36,8 +37,10 @@ from agent_eval_gates.reference.disks.scripted import BUGS
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 
 from test_disks_properties import (  # noqa: E402
+    ONLY_IN_THE_PATH,
     PROFILE,
     SHARED,
+    VISIBLE_BUGS,
     broken_rules,
     worlds,
 )
@@ -131,7 +134,8 @@ def main() -> None:
             for how, shared in (("alone", False), ("sharing_a_cloud", True))
         }
         found = {
-            bug: pool.submit(find_bug, bug, args.searches, args.limit) for bug in BUGS
+            bug: pool.submit(find_bug, bug, args.searches, args.limit)
+            for bug in VISIBLE_BUGS
         }
         bugs = {bug: future.result() for bug, future in found.items()}
         correct = {
@@ -161,7 +165,11 @@ def main() -> None:
             "correct_seeds": f"0 to {CORRECT_SEEDS - 1}",
             "hypothesis": hypothesis.__version__,
         },
-        results={"correct_agent": correct, "bugs": bugs},
+        results={
+            "correct_agent": correct,
+            "bugs": bugs,
+            "not_searched": list(ONLY_IN_THE_PATH),
+        },
         command=command_line(),
     )
     print(f"wrote {path}")

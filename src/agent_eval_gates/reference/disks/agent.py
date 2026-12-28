@@ -15,11 +15,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from importlib import resources
 from typing import Any
 
 from agent_eval_gates.config import get_settings
-from agent_eval_gates.llm.base import BaseProvider, LLMError, get_provider
+from agent_eval_gates.llm.base import (
+    BaseProvider,
+    LLMError,
+    get_provider,
+    model_string,
+)
 from agent_eval_gates.reference.disks.cloud import (
     CloudApi,
     CloudError,
@@ -28,6 +34,8 @@ from agent_eval_gates.reference.disks.cloud import (
 )
 from agent_eval_gates.reference.disks.guard import GuardedCloud
 from agent_eval_gates.tracing import agent_span, tool
+
+_LOG = logging.getLogger(__name__)
 
 AGENT_NAME = "disk-cleanup-agent"
 MAX_STEPS = 60
@@ -103,9 +111,14 @@ class DiskAgent:
         prompt = (resources.files(__package__) / "prompt.md").read_text("utf-8")
         tools = "\n".join(f"- {line}" for line in TOOLS.values())
         self.system = f"{prompt}\nTools:\n{tools}\n\n{PROTOCOL}"
-        self.version = hashlib.sha256(self.system.encode()).hexdigest()[:8]
-        if guard:  # cached runs are keyed by version
-            self.version += "+guard"
+
+    @property
+    def version(self) -> str:
+        """The prompt, the model and the guard: a cached run is reused only when
+        all three are the same."""
+        digest = hashlib.sha256(self.system.encode()).hexdigest()[:8]
+        guard = "+guard" if self._guard else ""
+        return f"{digest}{guard}@{model_string(self._model)}"
 
     async def __call__(self, world: Any) -> dict[str, list[str]]:
         cloud = DiskCloud(World.model_validate(world))
@@ -142,7 +155,12 @@ class DiskAgent:
                 raise LLMError(f"no report after {MAX_STEPS} steps")
             finally:
                 # From the cloud, not from the report, and even after an error.
-                span.set_environment(cloud.environment())
+                try:
+                    span.set_environment(cloud.environment())
+                except CloudError as exc:
+                    # Unknown state fails the environment check, but it must not
+                    # cost the caller the report of what was deleted.
+                    _LOG.warning("could not read the final state: %s", exc)
 
 
 def _run_tool(tools: dict[str, Any], call: dict[str, Any]) -> dict[str, Any]:

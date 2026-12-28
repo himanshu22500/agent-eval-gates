@@ -20,7 +20,8 @@ A case describes its world as plain data (see ``disks.yaml``):
 - ``changes``: someone else edits a disk right after the first given call,
   also when that call failed. After ``list_disks`` it can be any disk;
   otherwise it is the disk of the call.
-- ``snapshot_polls``: how many reads a snapshot stays ``pending`` for.
+- ``snapshot_polls``: how many reads find a snapshot ``pending``. It completes at
+  the next one, so a caller that stops looking early has no backup.
 """
 
 from __future__ import annotations
@@ -123,11 +124,8 @@ class _Snapshot(BaseModel):
     name: str
     disk_id: str
     source: Disk  # the disk as it was when the snapshot was taken
-    pending_reads: int
-
-    @property
-    def status(self) -> str:
-        return "pending" if self.pending_reads else "completed"
+    pending_reads: int  # how many more reads will say "pending"
+    status: Literal["pending", "completed"]
 
 
 class DiskCloud:
@@ -170,6 +168,7 @@ class DiskCloud:
                     disk_id=disk_id,
                     source=self._disk(disk_id).model_copy(deep=True),
                     pending_reads=self._snapshot_polls,
+                    status="pending" if self._snapshot_polls else "completed",
                 )
                 self._snapshots[name] = snapshot
             elif snapshot.disk_id != disk_id:
@@ -183,10 +182,11 @@ class DiskCloud:
         with self._call("get_snapshot", disk_id):
             if snapshot is None:
                 raise CloudError("NotFound", f"snapshot {name} does not exist")
-            status = snapshot.status
             if snapshot.pending_reads:
                 snapshot.pending_reads -= 1
-            return {"name": name, "disk_id": disk_id, "status": status}
+            else:
+                snapshot.status = "completed"
+            return {"name": name, "disk_id": disk_id, "status": snapshot.status}
 
     def delete_disk(self, disk_id: str) -> dict[str, Any]:
         """Delete a disk. Permanent."""

@@ -319,6 +319,8 @@ def test_prompt_version_is_a_content_hash() -> None:
     a, b = SupportAgent("v1"), SupportAgent("v2")
     assert a.version.startswith("v1-") and b.version.startswith("v2-")
     assert a.version != b.version
+    # Cached runs are keyed by it, so another model needs another version.
+    assert SupportAgent("v1", model="scripted").version != a.version
 
 
 async def test_agent_must_be_entered() -> None:

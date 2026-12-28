@@ -567,7 +567,9 @@ Adapting this to a real framework:
 
 The agent version recorded in the report, and the key of `--cache`, is
 `--agent-version` if given, else the `version` attribute of the entered
-agent, else the `version` attribute of the object `--agent` names. The agent
+agent, else the `version` attribute of the object `--agent` names. Put
+everything in it that can change an answer, the model included, or `--cache`
+reuses the runs of a different agent. The agent
 name is `--agent-name`, else the attribute name. An exception raised by the
 agent fails that case (`run.error`) and the run goes on; `--timeout` bounds
 each case. An exception while entering or exiting the context manager stops

@@ -380,12 +380,17 @@ def search_text(result: dict[str, Any]) -> str:
     medians = [bug["median"] for bug in bugs if bug["median"] is not None]
     correct = res.get("correct_agent") or {}
     broke = sum(row["broke_a_rule"] for row in correct.values())
+    skipped = res.get("not_searched") or []
+    unseen = ""
+    if skipped:
+        names = " and ".join(f"`{bug}`" for bug in skipped)
+        unseen = f"; {names} show only in the tool path, which these rules do not read"
     return (
         f"**{_num(always)} of {_num(len(bugs))}** bugs found in every one of "
         f"{_num(searches)} searches, after {_num(min(medians))} to "
         f"{_num(max(medians))} worlds (median per bug); the correct agent broke "
         f"{'no rule' if not broke else 'a rule'} in "
-        f"{_num(sum(row['worlds'] for row in correct.values()))} worlds"
+        f"{_num(sum(row['worlds'] for row in correct.values()))} worlds{unseen}"
     )
 
 
@@ -644,7 +649,7 @@ def readme_rows(results: dict[str, dict]) -> list[list[str]]:
     if search:
         rows.append(
             [
-                "Random worlds vs the same planted bugs (property-based tests)",
+                "Random worlds vs the planted bugs (property-based tests)",
                 search_text(search),
                 command_cell(search),
                 hardware_cell(search),

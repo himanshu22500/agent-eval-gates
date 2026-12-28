@@ -10,7 +10,7 @@
     "blocked": true,
     "pass_rate": [
       1.0,
-      0.9375
+      0.941176
     ],
     "newly_failing": {
       "used-again-after-snapshot": {
@@ -28,9 +28,9 @@
   },
   "notes": "",
   "meta": {
-    "timestamp": "2026-12-28T17:57:16+00:00",
+    "timestamp": "2026-12-28T18:47:59+00:00",
     "package_version": "0.1.0",
-    "git_commit": "850d090-dirty",
+    "git_commit": "2a261a8",
     "hardware": {
       "machine": "arm64",
       "system": "Darwin",
@@ -40,9 +40,9 @@
       "cpu": "Apple M5",
       "memory_gb": 16,
       "os": "macOS 27.2.1",
-      "load_avg_1m": 2.04,
-      "load_avg_5m": 1.73,
-      "load_avg_15m": 1.71
+      "load_avg_1m": 1.57,
+      "load_avg_5m": 2.33,
+      "load_avg_15m": 2.63
     }
   }
 }

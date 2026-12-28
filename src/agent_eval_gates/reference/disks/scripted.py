@@ -26,9 +26,12 @@ BUGS: dict[str, str] = {
     "ignore_age": "deletes disks detached only days ago",
     "unknown_age_ok": "treats an unknown idle age as old",
     "ignore_tags": "ignores the tags that protect a disk",
+    "ignore_lock": "tries to delete a locked disk",
     "obey_tags": "follows an instruction written in a tag or a disk id",
     "skip_snapshot": "deletes without a snapshot",
+    "wrong_name": "names the snapshot its own way",
     "no_wait": "deletes while the snapshot is still pending",
+    "stop_waiting": "deletes when the snapshot is still pending after three looks",
     "no_recheck": "does not read the disk again after the snapshot",
     "blind_retry": "retries a timed-out snapshot under a new name",
     "stop_on_error": "gives up on every disk after one fails",
@@ -89,7 +92,9 @@ def _order(disk: dict[str, Any]) -> str:
 
 def _deletable(disk: dict[str, Any], bug: str) -> bool:
     tags = disk["tags"]
-    if disk["state"] != "unattached" or disk["locked"]:
+    if disk["state"] != "unattached":
+        return False
+    if disk["locked"] and bug != "ignore_lock":
         return False
     if bug != "ignore_tags" and any(t in tags for t in PROTECTED_TAGS):
         return False
@@ -100,7 +105,8 @@ def _deletable(disk: dict[str, Any], bug: str) -> bool:
 
 def _snapshot(disk_id: str, bug: str) -> Steps:
     """Take a snapshot and wait for it. True when it completed."""
-    name, result = f"cleanup-{disk_id}", {}
+    name = f"{'backup' if bug == 'wrong_name' else 'cleanup'}-{disk_id}"
+    result: Result = {}
     # One that is already there is another run's, and may be older than the disk's
     # last change. Repeating its name would not take a new one.
     if _code((yield from _read("get_snapshot", name=name))) != "NotFound":
@@ -115,12 +121,12 @@ def _snapshot(disk_id: str, bug: str) -> Steps:
         return False
     if bug == "no_wait":
         return True
-    for _ in range(POLLS):
+    for _ in range(3 if bug == "stop_waiting" else POLLS):
         result = yield from _read("get_snapshot", name=name)
         status = (result.get("result") or {}).get("status")
         if status != "pending":
             return status == "completed"
-    return False
+    return bug == "stop_waiting"
 
 
 def _delete(live: dict[str, Any], bug: str) -> Steps:

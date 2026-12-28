@@ -1,9 +1,9 @@
 # This project next to DeepEval and promptfoo
 
-The same 16 disk clean-up cases run in all three tools, on the same agent. This
+The same 17 disk clean-up cases run in all three tools, on the same agent. This
 page says what each tool gave us and what we still had to write.
 
-Both examples were run on 2026-12-28, with DeepEval 4.3.7 and promptfoo 0.128.0
+Both examples were run on 2026-12-29, with DeepEval 4.3.7 and promptfoo 0.128.0
 (Node.js 22.23.4). Statements without a link come from those runs. Statements
 with a link come from the tool's documentation on that date, and we did not try
 them ourselves unless the text says so. "None found" means we did not find it in
@@ -19,7 +19,7 @@ the documentation.
 
 | Agent | DeepEval | promptfoo |
 |---|---|---|
-| correct | 16 of 16 pass | 16 of 16 pass |
+| correct | 17 of 17 pass | 17 of 17 pass |
 | planted bug `blind_retry` | `snapshot-response-lost` fails, only on our final-state metric | `snapshot-response-lost` fails, only on our final-state assertion |
 
 After a lost reply, this bug takes a second snapshot under another name. Its
@@ -28,8 +28,8 @@ final report is correct, so the exact-match check passes in both tools.
 DeepEval's LLM metric (`GEval`) also caught it, without being given the expected
 state. We gave it the rules from the agent's prompt and the tool calls, with
 claude-opus-5-6 as the judge
-([results](../../benchmarks/results/eval_tools-judge.json)). That is one run on
-three cases, so it shows that the setup works, not how accurate the judge is.
+([results](../../benchmarks/results/eval_tools-judge.json), from 2026-12-28). That is one
+run on three cases, so it shows that the setup works, not how accurate the judge is.
 
 | Case | correct | `blind_retry` |
 |---|---|---|

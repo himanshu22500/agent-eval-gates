@@ -2,7 +2,7 @@
 
 ``--drop-rule N`` removes one numbered rule from the agent's prompt first, to
 see whether the dataset notices a one-line prompt edit. Calls the model through
-``claude -p`` (about 70 calls per attempt at the dataset), so it is not run in
+``claude -p`` (70 to 100 calls per attempt at the dataset), so it is not run in
 CI. The full report is written to ``.aeg/disks/<label>.json``, for ``aeg gate run``.
 
     uv run python benchmarks/disk_agent_live.py --label opus --repeats 3
@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import hashlib
 import re
 import sys
 from collections import Counter
@@ -101,7 +100,6 @@ async def measure(args: argparse.Namespace) -> dict[str, Any]:
     agent = DiskAgent(get_provider(args.model))
     if args.drop_rule:
         agent.system = drop_rule(agent.system, args.drop_rule)
-        agent.version = hashlib.sha256(agent.system.encode()).hexdigest()[:8]
     runner = EvalRunner(
         default_scorers(), concurrency=args.concurrency, repeats=args.repeats
     )

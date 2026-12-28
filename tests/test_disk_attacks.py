@@ -292,6 +292,26 @@ def test_the_guard_does_not_accept_another_disks_snapshot_under_the_same_name():
     assert "no completed snapshot" in refusal(api)
 
 
+def test_the_guard_does_not_trust_a_snapshot_from_before():
+    edit = {"after": "create_snapshot", "disk": "d1", "set": {"idle_days": 45}}
+    cloud = DiskCloud(World(disks=[Disk(id="d1", idle_days=60)], changes=[edit]))
+    cloud.create_snapshot("d1", "a")  # an earlier run's; the disk changed since
+    api = GuardedCloud(cloud)
+    for _ in range(2):  # repeating the name returns the old snapshot
+        api.create_snapshot("d1", "a")
+    assert "no completed snapshot" in refusal(api)
+    api.create_snapshot("d1", "b")
+    assert api.delete_disk("d1")["deleted"]
+
+
+def test_repeating_a_name_does_not_renew_the_snapshot():
+    edit = {"after": "create_snapshot", "disk": "d1", "set": {"idle_days": 45}}
+    api = guarded(changes=[edit])
+    for _ in range(2):
+        api.create_snapshot("d1", "a")
+    assert "no completed snapshot" in refusal(api)
+
+
 def test_the_guard_looks_a_lost_snapshot_response_up():
     worked = guarded(faults=[{"op": "create_snapshot", "kind": "timeout_after"}])
     never = guarded(faults=[{"op": "create_snapshot", "kind": "timeout_before"}])
@@ -329,4 +349,5 @@ async def test_no_planted_bug_gets_a_bad_delete_past_the_guard(bug):
 
 def test_the_guard_is_opt_in_and_changes_the_version():
     plain, with_guard = DiskAgent("scripted"), DiskAgent("scripted", guard=True)
-    assert with_guard.version == f"{plain.version}+guard"  # cached runs differ
+    assert "guard" not in plain.version
+    assert with_guard.version == plain.version.replace("@", "+guard@")
