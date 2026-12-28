@@ -78,7 +78,7 @@ flowchart LR
 |---|---|---|
 | `agent_eval_gates.tracing` | `conventions`, `sdk`, `export`, `store`, `redaction`, `mcp`, `tree`, `collector`, `viewer`, `web`, `cli` | The tracing contract, instrumentation, the export pipeline and exporters, sampling, redaction, MCP propagation, reading traces, the viewers. |
 | `agent_eval_gates.llm` | `base`, `claude_code`, `anthropic_api`, `fake` | One provider interface for every model call: the headless Claude Code CLI (default), an optional API adapter, a scripted provider for tests. |
-| `agent_eval_gates.evals` | `models`, `runner`, `scorers`, `pairwise`, `cache`, `report`, `cli` | Datasets and run reports, the concurrent runner, scorers, the LLM judge, pairwise A/B, the result cache. |
+| `agent_eval_gates.evals` | `models`, `runner`, `scorers`, `pairwise`, `review`, `cache`, `report`, `cli`, `review_cli` | Datasets and run reports, the concurrent runner, scorers, the LLM judge, pairwise A/B, human review of the judge, the result cache. |
 | `agent_eval_gates.gate` | `config`, `compare`, `report`, `cli` | Baseline comparison, the pass/fail verdict, the PR-comment report. |
 | `agent_eval_gates.fixloop` | `regression`, `infer`, `propose`, `cli` | A failing trace to a regression case, optional inferred expectations and a drafted fix. |
 | `agent_eval_gates.reference` | `agent`, `tools`, `shipping_server`, `scripted_model`, `scenario`, `cli` | The reference agent, its datasets and gate config, and the scenario that runs the whole loop ([section 16](#16-the-reference-agent)). |

@@ -1,8 +1,10 @@
 """Statistics for repeated eval runs: pass@k, pass^k, spread, and the
 one-sided Fisher exact test the gate uses to tell noise from regressions.
+Also the two that ``aeg review`` measures a judge with: Cohen's kappa and
+Wilson's interval.
 
-A case run ``n`` times with ``c`` passes is a small binomial sample. These
-functions are exact: binomial coefficients are integers (``math.comb``) and
+A case run ``n`` times with ``c`` passes is a small binomial sample. The
+functions for it are exact: binomial coefficients are integers (``math.comb``) and
 only the final division is floating point, so results do not depend on
 summation order and need no SciPy.
 """
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from collections import defaultdict
 from collections.abc import Sequence
 
 
@@ -110,3 +113,67 @@ def min_failures_flagged(attempts: int, alpha: float) -> int | None:
         if fisher_greater(failures, attempts, 0, attempts) <= alpha:
             return failures
     return None
+
+
+def cohens_kappa(
+    rater1: Sequence[str],
+    rater2: Sequence[str],
+    labels: Sequence[str] | None = None,
+    *,
+    weights: Sequence[float] | None = None,
+) -> float | None:
+    """Cohen's kappa: agreement corrected for the agreement expected by chance
+    from each rater's own label frequencies, ``(p_o - p_e) / (1 - p_e)``.
+
+    ``weights`` says how many items each one stands for (default: itself).
+    ``None`` when undefined: no items, or both raters used one and the same
+    label for everything (``p_e == 1``)."""
+    if len(rater1) != len(rater2):
+        raise ValueError("raters must label the same items")
+    if not rater1:
+        return None
+    if weights is None:
+        weights = [1] * len(rater1)
+    labels = list(labels) if labels is not None else sorted({*rater1, *rater2})
+    counts1: dict[str, float] = defaultdict(float)
+    counts2: dict[str, float] = defaultdict(float)
+    total = same = 0.0
+    for x, y, weight in zip(rater1, rater2, weights, strict=True):
+        counts1[x] += weight
+        counts2[y] += weight
+        total += weight
+        same += weight * (x == y)
+    observed = same / total
+    expected = sum(counts1[label] * counts2[label] for label in labels) / total**2
+    if expected >= 1.0:
+        return None
+    return (observed - expected) / (1.0 - expected)
+
+
+def wilson_interval(
+    proportion: float, n: float, confidence: float = 0.95
+) -> tuple[float, float]:
+    """Wilson's score interval for a proportion seen in ``n`` observations.
+
+    Unlike ``p ± 1.96 * sqrt(p * (1 - p) / n)`` it stays inside 0..1 and does
+    not shrink to nothing at 0: no failure in 30 still allows a true rate of
+    11 %. ``n`` may be an effective sample size, so it need not be whole.
+    """
+    if not 0 <= proportion <= 1:
+        raise ValueError(f"proportion must be between 0 and 1, got {proportion}")
+    if n <= 0:
+        raise ValueError(f"n must be positive, got {n}")
+    z = statistics.NormalDist().inv_cdf((1 + confidence) / 2)
+    scale = 1 + z**2 / n
+    centre = (proportion + z**2 / (2 * n)) / scale
+    half = z * math.sqrt(proportion * (1 - proportion) / n + (z / (2 * n)) ** 2) / scale
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def effective_sample_size(weights: Sequence[float]) -> float:
+    """How many equally weighted items carry as much information (Kish).
+
+    ``(sum w)^2 / sum w^2``: the plain count when all weights are equal, less
+    when a few items stand for most of the total.
+    """
+    return sum(weights) ** 2 / sum(w * w for w in weights)

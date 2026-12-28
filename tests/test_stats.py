@@ -1,4 +1,5 @@
-"""Statistics for repeated runs: pass@k, pass^k, spread, the Fisher test."""
+"""Statistics for repeated runs (pass@k, pass^k, spread, the Fisher test) and for
+measuring a judge (Cohen's kappa, Wilson's interval)."""
 
 from __future__ import annotations
 
@@ -7,11 +8,14 @@ import math
 import pytest
 
 from agent_eval_gates.evals.stats import (
+    cohens_kappa,
+    effective_sample_size,
     fisher_greater,
     mean_variance,
     min_failures_flagged,
     pass_all_k,
     pass_at_k,
+    wilson_interval,
 )
 
 
@@ -121,3 +125,97 @@ def test_the_resolution_table_in_the_docs(alpha, row):
     # docs/architecture.md, "The test's resolution".
     attempts = [3, 4, 5, 6, 8, 10, 20]
     assert [min_failures_flagged(n, alpha) for n in attempts] == row
+
+
+def test_a_weighted_kappa_is_the_kappa_of_repeated_items():
+    # The unweighted cases are in test_benchmarks.py.
+    human = ["pass", "pass", "fail", "fail"]
+    judge = ["pass", "fail", "fail", "pass"]
+    weights = [4, 1, 3, 2]
+    repeated = [
+        [x for x, w in zip(rater, weights, strict=True) for _ in range(w)]
+        for rater in (human, judge)
+    ]
+    # p_o = 7/10, p_e = 0.5 * 0.6 + 0.5 * 0.4 = 0.5
+    assert cohens_kappa(human, judge, weights=weights) == pytest.approx(0.4)
+    assert cohens_kappa(*repeated) == pytest.approx(0.4)
+    halves = [w / 2 for w in weights]  # only the proportions matter
+    assert cohens_kappa(human, judge, weights=halves) == pytest.approx(0.4)
+    assert cohens_kappa(["pass"] * 3, ["pass"] * 3, weights=[0.1, 0.2, 0.3]) is None
+
+
+@pytest.mark.parametrize(("hits", "n"), [(81, 263), (15, 148), (1, 29), (5, 10)])
+def test_wilson_interval_inverts_the_score_test(hits, n):
+    # By definition: both ends are the true rates p at which the observed rate
+    # is exactly z standard errors away, with the error taken at p.
+    low, high = wilson_interval(hits / n, n)
+    assert 0 < low < hits / n < high < 1
+    for p in (low, high):
+        z = abs(hits / n - p) / math.sqrt(p * (1 - p) / n)
+        assert z == pytest.approx(1.959964, abs=1e-6)
+
+
+def test_wilson_interval_is_not_empty_at_0_and_1():
+    z2 = 1.959964**2
+    low, high = wilson_interval(0.0, 20)
+    assert low == pytest.approx(0, abs=1e-12)
+    assert high == pytest.approx(z2 / (20 + z2), abs=1e-6)  # 16 %
+    assert wilson_interval(1.0, 20) == pytest.approx((1 - high, 1.0))
+    assert wilson_interval(0.0, 20, confidence=0.99)[1] > high
+
+
+@pytest.mark.parametrize("args", [(1.1, 5), (-0.1, 5), (0.5, 0)])
+def test_wilson_interval_validates(args):
+    with pytest.raises(ValueError):
+        wilson_interval(*args)
+
+
+def test_effective_sample_size():
+    assert effective_sample_size([3, 3, 3, 3]) == pytest.approx(4)
+    # One label that stands for 97 of 100 cases is worth little more than one.
+    assert effective_sample_size([97, 1, 1, 1]) == pytest.approx(10000 / 9412)
+
+
+def _binomial(n, p):
+    return [math.comb(n, k) * p**k * (1 - p) ** (n - k) for k in range(n + 1)]
+
+
+@pytest.mark.parametrize(
+    ("all_near", "near", "all_clear", "clear"),
+    # In the run and labelled: passes near the line, clear passes.
+    [(8, 8, 140, 30), (20, 20, 500, 30), (40, 40, 200, 50), (20, 20, 60, 15)],
+)
+def test_wilson_on_the_effective_size_covers_a_weighted_rate(
+    all_near, near, all_clear, clear
+):
+    """What `aeg review score` prints for false passes: over every outcome the
+    labels can have, how often does the interval hold the true rate?"""
+    w_near, w_clear = all_near / near, all_clear / clear
+    size = effective_sample_size([w_near] * near + [w_clear] * clear)
+    total = all_near + all_clear
+    for p_near in (0.05, 0.2, 0.5):
+        for p_clear in (0.005, 0.02, 0.05, 0.2):
+            truth = (all_near * p_near + all_clear * p_clear) / total
+            coverage = 0.0
+            for x, px in enumerate(_binomial(near, p_near)):
+                for y, py in enumerate(_binomial(clear, p_clear)):
+                    low, high = wilson_interval(
+                        (w_near * x + w_clear * y) / total, size
+                    )
+                    coverage += px * py * (low <= truth <= high)
+            assert coverage > 0.92, (p_near, p_clear)
+
+
+def test_the_label_count_table_in_the_docs():
+    # docs/review.md, "How many labels": the upper end after 0, 1 and 3 failures.
+    table = {
+        10: (28, 40, 60),
+        20: (16, 24, 36),
+        30: (11, 17, 26),
+        50: (7, 10, 16),
+        100: (4, 5, 8),
+        200: (2, 3, 4),
+    }
+    for n, row in table.items():
+        ends = [wilson_interval(bad / n, n)[1] for bad in (0, 1, 3)]
+        assert tuple(round(100 * end) for end in ends) == row

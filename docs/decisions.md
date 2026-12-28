@@ -2,6 +2,20 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-28 — A judge is checked against labels weighted to the whole run
+
+The review file holds every judge failure but only a sample of the clear
+passes: a sample of everything would waste the reviewer's time, and a file
+without clear passes could never show a false pass. Counting its rows would
+therefore misstate the judge. Each label is weighted by cases in the run /
+cases labelled among those picked for the same reason, and the interval on
+false passes is Wilson's on the effective sample size.
+
+`aeg review score` also exits 1 when nothing can be concluded (fewer than 10
+`pass` or 10 `fail` labels, undefined kappa): a judge nobody could check is not
+a judge that passed. A repeated case is reviewed by its first judged attempt,
+as in pairwise judging, because its first failing attempt is a biased sample.
+
 ## 2026-12-28 — The final state is recorded by the environment, not reported by the agent
 
 An agent that changes things can say "deleted" when nothing was deleted, and

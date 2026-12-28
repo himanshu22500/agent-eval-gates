@@ -128,6 +128,12 @@ significance level and whether flaky cases warn or block (see
 [operations](docs/operations.md#flaky-cases-repeated-runs)). Baselines made
 without `--repeats` keep working under the exact rule.
 
+**Check the judge on your own data.** `aeg review export` picks the cases a
+person should label and hides the judge's verdict; `aeg review score` reports
+Cohen's kappa and how often the judge passed something the person failed, with
+a confidence interval, and exits 1 when the judge can't be trusted yet. See
+[docs/review.md](docs/review.md).
+
 The agent can be any callable, or an async context manager that yields one
 (for an agent that holds an MCP session). See
 [`examples/`](examples/) for a gate config and a GitHub workflow, and
