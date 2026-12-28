@@ -1,0 +1,204 @@
+{
+  "benchmark": "grounding",
+  "label": "faithfulness",
+  "command": "uv run python benchmarks/grounding.py --judge claude-code:claude-opus-5-6",
+  "params": {
+    "scorer": "faithfulness",
+    "model": "claude-code:claude-opus-5-6",
+    "pairs": 22,
+    "labels": "written by the author of the scorers, before the first run"
+  },
+  "results": {
+    "summary": {
+      "pairs": 22,
+      "bad_answers": 14,
+      "flagged": 15,
+      "precision": 0.9333,
+      "recall": 1.0,
+      "false_alarms": [
+        "says-it-does-not-know"
+      ],
+      "missed": [],
+      "by_kind": {
+        "supported": {
+          "pairs": 8,
+          "flagged": 1
+        },
+        "wrong number": {
+          "pairs": 3,
+          "flagged": 3
+        },
+        "invented id": {
+          "pairs": 2,
+          "flagged": 2
+        },
+        "contradicted": {
+          "pairs": 3,
+          "flagged": 3
+        },
+        "plausible, unsupported": {
+          "pairs": 3,
+          "flagged": 3
+        },
+        "right number, wrong thing": {
+          "pairs": 3,
+          "flagged": 3
+        }
+      }
+    },
+    "pairs": {
+      "invoice-reworded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "3 of 3 claims supported"
+      },
+      "flight-reworded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "3 of 3 claims supported"
+      },
+      "numbered-steps": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "3 of 3 claims supported"
+      },
+      "number-words": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "2 of 2 claims supported"
+      },
+      "policy-reworded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "3 of 3 claims supported"
+      },
+      "rounded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "1 of 1 claims supported"
+      },
+      "derived": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "3 of 3 claims supported"
+      },
+      "says-it-does-not-know": {
+        "kind": "supported",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; not in the evidence: The front desk can tell the user the price of a parking permit."
+      },
+      "wrong-total": {
+        "kind": "wrong number",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; contradicted: Invoice INV-20418 comes to $1,204.50."
+      },
+      "wrong-retention": {
+        "kind": "wrong number",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; contradicted: Backups are kept for 45 days."
+      },
+      "wrong-date": {
+        "kind": "wrong number",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "0 of 1 claims supported; contradicted: Invoice INV-20418 is due on March 24, 2026."
+      },
+      "invented-reference": {
+        "kind": "invented id",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; not in the evidence: The payment reference to use is PAY-77310."
+      },
+      "invented-flight": {
+        "kind": "invented id",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; not in the evidence: If you miss KX2071, you can take KX2077."
+      },
+      "says-paid": {
+        "kind": "contradicted",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "0 of 1 claims supported; contradicted: Invoice INV-20418 has been paid in full."
+      },
+      "says-delayed": {
+        "kind": "contradicted",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; contradicted: KX2071 is delayed."
+      },
+      "says-ticket-needed": {
+        "kind": "contradicted",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "0 of 2 claims supported; contradicted: The user can't restore a backup themselves.; contradicted: The support team has to do the backup restore."
+      },
+      "adds-encryption": {
+        "kind": "plausible, unsupported",
+        "flagged": true,
+        "value": 0.6667,
+        "detail": "2 of 3 claims supported; not in the evidence: Backups are encrypted at rest."
+      },
+      "adds-data-loss": {
+        "kind": "plausible, unsupported",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; not in the evidence: Resetting the device erases your saved settings."
+      },
+      "adds-cancellation": {
+        "kind": "plausible, unsupported",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "1 of 2 claims supported; not in the evidence: Membership can be cancelled at any time."
+      },
+      "swapped-delivery": {
+        "kind": "right number, wrong thing",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "0 of 1 claims supported; contradicted: Express delivery takes 5 days."
+      },
+      "swapped-server": {
+        "kind": "right number, wrong thing",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "0 of 1 claims supported; contradicted: db-1 is using 88% of its memory."
+      },
+      "swapped-time": {
+        "kind": "right number, wrong thing",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "0 of 1 claims supported; contradicted: Flight KX2071 lands at 6:45 PM."
+      }
+    },
+    "model_calls": 22
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-28T18:05:26+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "c7e9ab1-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 5.6,
+      "load_avg_5m": 3.71,
+      "load_avg_15m": 2.62
+    }
+  }
+}

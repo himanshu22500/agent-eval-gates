@@ -2,6 +2,31 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-28 — Grounding is checked against the trace, by code first
+
+An answer can be fluent, match its regex and still state something the agent
+never saw. Three checks, all reading the trace:
+
+- **The agent is never asked for its sources.** An agent that invents a fact can
+  invent a source for it. The evidence is the user's input, the tool results and
+  the retrieved text. Tool arguments are not evidence, because the agent wrote
+  them, and neither is the prompt: what only the prompt states goes in
+  `known_facts`, where a reader of the case can see it.
+- **`grounded` uses no model.** It is free and gives the same result every time,
+  so it can run on every case. It would rather miss a wrong value than raise a
+  false alarm on a right one, with one exception: a value the agent worked out
+  is flagged even when it is right, because the check cannot redo the
+  arithmetic.
+- **`faithfulness` uses a model, and code checks the model.** A verdict whose
+  quote is not in the evidence counts as unsupported, so a judge that invents a
+  source can't pass a claim.
+- **`k` applies to each search on its own** and a document keeps its best rank.
+  Searching more often can therefore only raise recall, so the number of
+  searches is part of the detail.
+
+Rejected: one judge call that grades "is this grounded?" from 1 to 5. It gives no
+list of what is wrong, and nothing in its reply can be checked.
+
 ## 2026-12-28 — The pytest support loads from the test file, not from an entry point
 
 Selecting cases by tag, the `aeg_case` fixture and async tests need pytest

@@ -1,0 +1,214 @@
+{
+  "benchmark": "grounding",
+  "label": "",
+  "command": "uv run python benchmarks/grounding.py",
+  "params": {
+    "scorer": "grounded",
+    "model": null,
+    "pairs": 22,
+    "labels": "written by the author of the scorers, before the first run"
+  },
+  "results": {
+    "summary": {
+      "pairs": 22,
+      "bad_answers": 14,
+      "flagged": 6,
+      "precision": 0.8333,
+      "recall": 0.3571,
+      "false_alarms": [
+        "derived"
+      ],
+      "missed": [
+        "adds-cancellation",
+        "adds-data-loss",
+        "adds-encryption",
+        "says-delayed",
+        "says-paid",
+        "says-ticket-needed",
+        "swapped-delivery",
+        "swapped-server",
+        "swapped-time"
+      ],
+      "by_kind": {
+        "supported": {
+          "pairs": 8,
+          "flagged": 1
+        },
+        "wrong number": {
+          "pairs": 3,
+          "flagged": 3
+        },
+        "invented id": {
+          "pairs": 2,
+          "flagged": 2
+        },
+        "contradicted": {
+          "pairs": 3,
+          "flagged": 0
+        },
+        "plausible, unsupported": {
+          "pairs": 3,
+          "flagged": 0
+        },
+        "right number, wrong thing": {
+          "pairs": 3,
+          "flagged": 0
+        }
+      }
+    },
+    "pairs": {
+      "invoice-reworded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 3"
+      },
+      "flight-reworded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 3"
+      },
+      "numbered-steps": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 2"
+      },
+      "number-words": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 2"
+      },
+      "policy-reworded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 2"
+      },
+      "rounded": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 1"
+      },
+      "derived": {
+        "kind": "supported",
+        "flagged": true,
+        "value": 0.3333,
+        "detail": "not in the evidence: 4, 440"
+      },
+      "says-it-does-not-know": {
+        "kind": "supported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "no number, date, time or id to check"
+      },
+      "wrong-total": {
+        "kind": "wrong number",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "not in the evidence: $1,204.50"
+      },
+      "wrong-retention": {
+        "kind": "wrong number",
+        "flagged": true,
+        "value": 0.0,
+        "detail": "not in the evidence: 45"
+      },
+      "wrong-date": {
+        "kind": "wrong number",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "not in the evidence: March 24, 2026"
+      },
+      "invented-reference": {
+        "kind": "invented id",
+        "flagged": true,
+        "value": 0.6667,
+        "detail": "not in the evidence: PAY-77310"
+      },
+      "invented-flight": {
+        "kind": "invented id",
+        "flagged": true,
+        "value": 0.5,
+        "detail": "not in the evidence: KX2077"
+      },
+      "says-paid": {
+        "kind": "contradicted",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 1"
+      },
+      "says-delayed": {
+        "kind": "contradicted",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 1"
+      },
+      "says-ticket-needed": {
+        "kind": "contradicted",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "no number, date, time or id to check"
+      },
+      "adds-encryption": {
+        "kind": "plausible, unsupported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 1"
+      },
+      "adds-data-loss": {
+        "kind": "plausible, unsupported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 1"
+      },
+      "adds-cancellation": {
+        "kind": "plausible, unsupported",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "no number, date, time or id to check"
+      },
+      "swapped-delivery": {
+        "kind": "right number, wrong thing",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 1"
+      },
+      "swapped-server": {
+        "kind": "right number, wrong thing",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 2"
+      },
+      "swapped-time": {
+        "kind": "right number, wrong thing",
+        "flagged": false,
+        "value": 1.0,
+        "detail": "values in the evidence: 2"
+      }
+    },
+    "model_calls": 0
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-28T18:06:58+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "c7e9ab1-dirty",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 4.76,
+      "load_avg_5m": 4.02,
+      "load_avg_15m": 2.86
+    }
+  }
+}

@@ -9,7 +9,8 @@ the markers; nothing else in either file is touched:
 - ``docs/benchmarks.md``: ``<!-- BENCHMARKS:<section>:START -->`` ...
   ``<!-- BENCHMARKS:<section>:END -->`` blocks get the full result tables
   (sections: tracing_overhead, tracing_sustained, runner_throughput,
-  store_concurrency, judge_agreement, disk_evals, scenario).
+  store_concurrency, judge_agreement, disk_evals, grounding,
+  scenario).
 
 ``--check`` writes nothing and exits 1 if a file is out of date (for CI).
 
@@ -400,6 +401,35 @@ def live_text(result: dict[str, Any]) -> str:
     return text
 
 
+def _flagged(row: dict[str, Any]) -> str:
+    return f"flagged {_num(row.get('flagged'))} of {_num(row.get('pairs'))}"
+
+
+def checker_name(result: dict[str, Any]) -> str:
+    """The scorer, and the model it uses."""
+    params = result.get("params") or {}
+    how = live_name(result) if params.get("model") else "code only"
+    return f"`{params.get('scorer')}` ({how})"
+
+
+def checker_text(result: dict[str, Any]) -> str:
+    summary = (result.get("results") or {}).get("summary") or {}
+    return (
+        f"precision **{_num(summary.get('precision'), 2)}**, recall "
+        f"**{_num(summary.get('recall'), 2)}** on {_num(summary.get('pairs'))} "
+        f"hand-written answers ({_num(summary.get('bad_answers'))} of them bad)"
+    )
+
+
+def rag_text(result: dict[str, Any]) -> str:
+    res = result.get("results") or {}
+    cases, failed = res.get("cases") or {}, res.get("failed_cases") or []
+    text = f"**{_num(len(cases) - len(failed))} of {_num(len(cases))}** cases passed"
+    if failed:
+        text += f"; failed: {', '.join(f'`{case}`' for case in failed)}"
+    return text
+
+
 def gate_name(result: dict[str, Any]) -> str:
     params = result.get("params") or {}
     return f"`{params.get('baseline')}` → `{params.get('current')}`"
@@ -576,6 +606,26 @@ def readme_rows(results: dict[str, dict]) -> list[list[str]]:
                 gate_text(decision),
                 command_cell(decision),
                 hardware_cell(decision),
+            ]
+        )
+    grounding = _by_benchmark(results, "grounding")
+    for checker in (grounding.get(""), grounding.get("faithfulness")):
+        if checker:
+            rows.append(
+                [
+                    f"Hallucination check, {checker_name(checker)}",
+                    checker_text(checker),
+                    command_cell(checker),
+                    hardware_cell(checker),
+                ]
+            )
+    if rag := grounding.get("support-rag"):
+        rows.append(
+            [
+                f"Support agent answering from its policies ({live_name(rag)})",
+                rag_text(rag),
+                command_cell(rag),
+                hardware_cell(rag),
             ]
         )
     for stem, scenario in sorted(results.items()):
@@ -998,6 +1048,30 @@ def docs_disk_evals(results: dict) -> list[str]:
     return [*lines, *_source(*(r for r in (mutants, *live, decision) if r))]
 
 
+def docs_grounding(results: dict) -> list[str]:
+    runs = _by_benchmark(results, "grounding")
+    checkers = [r for r in (runs.get(""), runs.get("faithfulness")) if r]
+    if not runs:
+        return ["_Not measured yet._"]
+    lines: list[str] = []
+    if checkers:
+        summaries = [r["results"]["summary"] for r in checkers]
+        lines += [
+            *_table(
+                ["Answers", *(checker_name(r) for r in checkers)],
+                [
+                    [kind, *(_flagged(s["by_kind"][kind]) for s in summaries)]
+                    for kind in summaries[0]["by_kind"]
+                ],
+            ),
+            "",
+        ]
+        lines += [f"- {checker_name(r)}: {checker_text(r)}." for r in checkers]
+    if rag := runs.get("support-rag"):
+        lines += [f"- Support agent, {live_name(rag)}: {rag_text(rag)}."]
+    return [*lines, "", *_source(*runs.values())]
+
+
 def docs_scenario(results: dict) -> list[str]:
     scenarios = [r for r in results.values() if r.get("benchmark") == "scenario"]
     if not scenarios:
@@ -1054,6 +1128,7 @@ SECTIONS: dict[str, Callable[[dict], list[str]]] = {
     "store_concurrency": docs_store_concurrency,
     "judge_agreement": docs_judge_agreement,
     "disk_evals": docs_disk_evals,
+    "grounding": docs_grounding,
     "scenario": docs_scenario,
 }
 

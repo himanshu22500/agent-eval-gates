@@ -17,6 +17,13 @@ refuse versions they don't know:
 
 ### Added
 
+- Hallucination and retrieval checks, all read from the trace. `retrieval`
+  scores recall@k for `expected.relevant_documents`. `grounded` checks in code
+  that every number, date, time and id in the answer is in the evidence the
+  agent saw. `faithfulness` has a model check each claim and verifies the quotes
+  it gives in code. `known_facts` lists values a case allows. Reports gain an
+  optional `retrievals` field per run. New dataset `reference/support-rag.yaml`
+  and `benchmarks/grounding.py`.
 - Agent evals as pytest tests: `@eval_cases("evals/x.yaml", repeats=3)` from
   `agent_eval_gates.testing` makes every dataset case a test, and
   `aeg_case.check(agent)` fails with the checks that failed, the tool path, the

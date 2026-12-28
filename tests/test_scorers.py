@@ -359,9 +359,11 @@ def test_default_scorers():
         "json_schema",
         "tool_calls",
         "environment",
+        "retrieval",
+        "grounded",
     ]
     with_judge = default_scorers(FakeProvider([]))
-    assert with_judge[-1].name == "judge"
+    assert [s.name for s in with_judge[-2:]] == ["faithfulness", "judge"]
 
 
 def test_cache_key_and_kv_cache(tmp_path):

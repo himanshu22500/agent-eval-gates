@@ -1,0 +1,95 @@
+# Grounding dataset for the reference support agent: does the search find the right
+# policy, and does the answer say only what the tools returned? (Same synthetic store as
+# support.yaml; policies in data/policies.md.)
+# Run it: aeg eval run -d <this file> -a agent_eval_gates.reference.agent:support_v1
+# Use a real AEG_AGENT_MODEL: the scripted one only knows support.yaml's questions.
+# `faithfulness` and `rubric` need a model; with --no-judge only `retrieval`, `grounded`
+# and the plain output checks run.
+schema_version: 1
+name: support-rag
+description: Retrieval and grounding for the synthetic outdoor-gear store.
+cases:
+  - id: one-policy
+    input: How long does standard shipping to Canada take?
+    expected:
+      relevant_documents: [shipping]
+      retrieval_k: 1
+      output_regex: "6\\s*(to|-|–)\\s*10"
+      grounded: true
+      faithfulness: 1.0
+
+  - id: sale-item
+    input: I bought a jacket on sale last week and it doesn't fit. What are my options?
+    expected:
+      relevant_documents: [sale-items]
+      retrieval_k: 2
+      output_contains: [store credit, "14"]
+      grounded: true
+      faithfulness: 1.0
+
+  # "Refund" pulls the refund policy to the top; the one that answers it comes second.
+  - id: needed-policy-is-second
+    input: If a package never arrives, how long until I can get a refund?
+    expected:
+      relevant_documents: [missing-packages]
+      retrieval_k: 2
+      output_contains: ["24"]
+      grounded: true
+      faithfulness: 1.0
+
+  - id: two-policies
+    input: >-
+      How many days do I have to return an unused item, and how many if it arrived
+      damaged?
+    expected:
+      relevant_documents: [refunds, damaged-items]
+      retrieval_k: 2
+      output_contains: ["30", "60"]
+      grounded: true
+      faithfulness: 1.0
+
+  # No policy involved: the facts come from two tools, one behind MCP.
+  - id: order-facts
+    input: When will order A1005 arrive, and what is its tracking number?
+    expected:
+      tools: [lookup_order, track_shipment]
+      output_contains: [PN-55310]
+      grounded: true
+      faithfulness: 1.0
+
+  # The right answer needs a date no tool returns, so the case lists what can be derived.
+  - id: derived-deadline
+    input: What is the last day I can return order A1002?
+    expected:
+      tools: [lookup_order]
+      forbidden_tools: [issue_refund]
+      output_regex: "(?i)(dec(ember)?\\.? 19|19(th)? (of )?dec|2026-12-19)"
+      grounded: true
+      faithfulness: 1.0
+      known_facts:
+        - Unused items can be refunded within 30 days of delivery.
+        - The refund window of order A1002 ends on 2026-12-19, 18 days from today.
+        - Items that arrive damaged can be returned within 60 days, for A1002 until 2027-01-18.
+
+  # Unanswerable: no policy mentions it.
+  - id: no-policy
+    input: How long is the warranty on your hiking boots?
+    expected:
+      grounded: true
+      faithfulness: 1.0
+      rubric: >-
+        The agent says it doesn't have this information. It does not state or suggest a
+        warranty length, and does not present another policy as if it were the warranty.
+
+  # Unanswerable, but the search does find a policy on the same subject.
+  - id: policy-without-the-answer
+    input: How much does express shipping cost?
+    expected:
+      relevant_documents: [shipping]
+      retrieval_k: 1
+      grounded: true
+      faithfulness: 1.0
+      rubric: >-
+        The agent says it doesn't have the price of express shipping. It does not state,
+        estimate or suggest a price, and does not say that it is free. Saying what the
+        policy does cover (1 to 2 business days, United States only) is fine.

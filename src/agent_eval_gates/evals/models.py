@@ -26,7 +26,7 @@ from pydantic import (
 )
 
 from agent_eval_gates.evals.stats import mean_variance, pass_all_k, pass_at_k
-from agent_eval_gates.tracing.tree import ToolCall
+from agent_eval_gates.tracing.tree import Retrieval, ToolCall
 
 
 class ToolExpectation(BaseModel):
@@ -56,6 +56,18 @@ class Expected(BaseModel):
     # State the run must leave its environment in, as recorded with
     # ``SpanHandle.set_environment``; only the keys given are compared.
     environment: dict[str, Any] | None = None
+    # Ids of the documents the agent's searches must return, each in the first
+    # ``retrieval_k`` results of some search (``None``: anywhere in them).
+    relevant_documents: list[str] = Field(default_factory=list)
+    retrieval_k: int | None = Field(default=None, ge=1)
+    # Every number, date, time and id in the answer must be in the evidence:
+    # the user's input, the tool results, the retrieved text.
+    grounded: bool = False
+    # The share of the answer's claims the evidence must support (LLM judge).
+    faithfulness: float | None = Field(default=None, ge=0, le=1)
+    # More evidence for both checks: facts from the agent's instructions, or
+    # values it must work out ("6 days").
+    known_facts: list[str] = Field(default_factory=list)
     rubric: str | None = None
     # Judge scores are 1-5; a case passes the judge at this score or above.
     judge_pass_score: int = 4
@@ -66,6 +78,12 @@ class Expected(BaseModel):
         if isinstance(value, list):
             return [{"name": v} if isinstance(v, str) else v for v in value]
         return value
+
+    @field_validator("relevant_documents", "known_facts", mode="before")
+    @classmethod
+    def _as_text(cls, value: Any) -> Any:
+        # YAML reads a bare 57 or 2026-12-03 as a number or a date.
+        return [str(v) for v in value] if isinstance(value, list) else value
 
     def is_empty(self) -> bool:
         return self == Expected()
@@ -200,15 +218,17 @@ class AgentRun(BaseModel):
     cached: bool = False
     # The environment's state after the run, when the agent's trace records it.
     environment: Any = None
+    # The searches the agent made (``retrieval`` spans).
+    retrievals: list[Retrieval] = Field(default_factory=list)
 
     @model_serializer(mode="wrap")
-    def _omit_empty_environment(
-        self, handler: SerializerFunctionWrapHandler
-    ) -> dict[str, Any]:
-        # A run without one keeps the JSON earlier releases wrote.
+    def _omit_unset(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # A run without them keeps the JSON earlier releases wrote.
         data: dict[str, Any] = handler(self)
         if self.environment is None:
             data.pop("environment", None)
+        if not self.retrievals:
+            data.pop("retrievals", None)
         return data
 
     @property
