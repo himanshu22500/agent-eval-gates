@@ -333,6 +333,38 @@ class ToolCalls(Scorer):
         return f"missing: {expected.name} (called {len(same_name)}x, expected more)"
 
 
+# --- environment -------------------------------------------------------------- #
+
+
+class Environment(Scorer):
+    """``environment``: the state the run left behind, not what it says it did.
+
+    Each expected key is one check: nested objects match as a subset, anything
+    else (lists included) must be equal. A run that recorded no environment
+    fails, because nothing was verified.
+    """
+
+    name = "environment"
+
+    def applies(self, case: Case) -> bool:
+        return case.expected.environment is not None
+
+    async def score(self, case: Case, run: AgentRun) -> Score:
+        expected = case.expected.environment or {}
+        actual = run.environment
+        if not isinstance(actual, dict):
+            return self._result(0.0, False, "the run recorded no environment state")
+        wrong = [
+            f"{key}: expected {_short(value)}, got {_short(actual.get(key))}"
+            for key, value in expected.items()
+            if key not in actual or not _subset(value, actual[key])
+        ]
+        if not wrong:
+            return self._result(1.0, True, f"all {len(expected)} checks met")
+        met = len(expected) - len(wrong)
+        return self._result(met / len(expected), False, "; ".join(wrong))
+
+
 class NoError(Scorer):
     """Every case: the agent finished without raising or timing out."""
 
@@ -502,6 +534,7 @@ def default_scorers(
         RegexMatch(),
         JSONSchemaValid(),
         ToolCalls(),
+        Environment(),
     ]
     if judge is not None:
         scorers.append(LLMJudge(judge, cache=cache))

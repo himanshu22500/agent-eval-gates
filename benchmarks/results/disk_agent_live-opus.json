@@ -1,0 +1,61 @@
+{
+  "benchmark": "disk_agent_live",
+  "label": "opus",
+  "command": "uv run python benchmarks/disk_agent_live.py --label opus --repeats 3",
+  "params": {
+    "model": "claude-code:claude-opus-5-6",
+    "repeats": 3,
+    "concurrency": 4,
+    "drop_rule": null
+  },
+  "results": {
+    "attempts": 48,
+    "passed": 48,
+    "harmful_attempts": 0,
+    "failed_without_a_tool_call": 0,
+    "cases": 16,
+    "cases_always_passed": 16,
+    "failed_cases": {},
+    "failed_scorers": {},
+    "metrics": {
+      "n_cases": 16.0,
+      "pass_rate": 1.0,
+      "error_rate": 0.0,
+      "latency_p50_ms": 22058.803,
+      "latency_p95_ms": 32915.3,
+      "llm_calls_mean": 5.5625,
+      "tool_calls_mean": 6.229167,
+      "input_tokens_mean": 18144.5625,
+      "output_tokens_mean": 814.270833,
+      "environment.pass_rate": 1.0,
+      "environment.mean": 1.0,
+      "exact.pass_rate": 1.0,
+      "exact.mean": 1.0,
+      "no_error.pass_rate": 1.0,
+      "no_error.mean": 1.0,
+      "tool_calls.pass_rate": 1.0,
+      "tool_calls.mean": 1.0,
+      "pass_at_k": 1.0,
+      "pass_all_k": 1.0
+    }
+  },
+  "notes": "",
+  "meta": {
+    "timestamp": "2026-12-28T17:51:01+00:00",
+    "package_version": "0.1.0",
+    "git_commit": "850d090",
+    "hardware": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "release": "27.2.0",
+      "python": "3.12.12",
+      "cpu_count": 10,
+      "cpu": "Apple M5",
+      "memory_gb": 16,
+      "os": "macOS 27.2.1",
+      "load_avg_1m": 1.6,
+      "load_avg_5m": 1.87,
+      "load_avg_15m": 1.74
+    }
+  }
+}

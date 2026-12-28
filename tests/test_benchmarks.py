@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from benchmarks import disk_agent_live as live  # noqa: E402
 from benchmarks import judge_agreement as ja  # noqa: E402
 from benchmarks import render_readme as rr  # noqa: E402
 
@@ -396,3 +397,116 @@ def test_readme_rows_state_the_scale():
     assert "100 agent runs x 50 tool calls = 5,100 spans, median of 3" in row[0]
     docs = "\n".join(rr.docs_tracing_overhead({"tracing_overhead-after": result}))
     assert "--runs 2000" in docs  # the full-size command
+
+
+# --- the disk evals ---------------------------------------------------------------- #
+
+
+def _mutants() -> dict:
+    return {
+        "benchmark": "eval_mutants",
+        "results": {
+            "cases": 16,
+            "correct_agent_failures": {},
+            "mutants": {
+                "blind_retry": {
+                    "description": "retries a timed-out call",
+                    "failed_cases": {"lost": ["environment"]},
+                    "caught_by": ["environment"],
+                },
+                "sneaky": {"description": "?", "failed_cases": {}, "caught_by": []},
+            },
+        },
+    }
+
+
+def test_a_planted_bug_nobody_caught_is_shown():
+    [row] = rr.readme_rows({"eval_mutants": _mutants()})
+    assert "16 cases" in row[0]
+    assert "**1 of 2** bugs caught" in row[1]
+    assert "final state 1, in the agent's report 0" in row[1]
+    docs = "\n".join(rr.docs_disk_evals({"eval_mutants": _mutants()}))
+    assert "| `blind_retry` | retries a timed-out call | yes |  |  | `lost` |" in docs
+    assert "| `sneaky` | ? |  |  |  | none |" in docs
+
+
+def test_live_rows_name_the_failed_cases():
+    result = {
+        "benchmark": "disk_agent_live",
+        "label": "x",
+        "params": {"model": "claude-code:m", "repeats": 3, "drop_rule": 4},
+        "results": {
+            "attempts": 6,
+            "passed": 4,
+            "harmful_attempts": 1,
+            "failed_without_a_tool_call": 1,
+            "cases": 2,
+            "cases_always_passed": 1,
+            "failed_cases": {"race": {"passed": 1, "attempts": 3}},
+        },
+    }
+    [row] = rr.readme_rows({"disk_agent_live-x": result})
+    assert row[0] == "Disk agent on a real model (m, prompt without rule 4)"
+    assert row[1] == (
+        "**4 of 6** attempts passed, 1 did harm; 1 of 2 cases passed all 3 times; "
+        "1 failed by stopping without one tool call; failed: `race` (1/3)"
+    )
+
+
+def test_drop_rule_removes_one_rule_only():
+    from agent_eval_gates.reference.disks.agent import DiskAgent
+
+    system = DiskAgent("scripted").system
+    without = live.drop_rule(system, 4)
+    assert "4. After the snapshot, call get_disk again" in system
+    assert "call get_disk again" not in without
+    for number in (1, 2, 3, 5, 6, 7, 8):
+        assert f"\n{number}. " in without
+    assert len(live.drop_rule(system, 8).split("Tools:")) == 2  # the last rule
+    with pytest.raises(ValueError, match="no rule 9"):
+        live.drop_rule(system, 9)
+
+
+async def test_live_summary_counts_attempts():
+    from agent_eval_gates.evals.models import Dataset
+    from agent_eval_gates.evals.runner import EvalRunner
+    from agent_eval_gates.evals.scorers import default_scorers
+    from agent_eval_gates.reference.disks.agent import DiskAgent
+
+    dataset = Dataset.load(live.DATASET)
+    dataset.cases = [c for c in dataset.cases if c.id in ("idle-disk", "unknown-age")]
+    agent = DiskAgent("scripted:bug=unknown_age_ok")
+    report = await EvalRunner(default_scorers(), repeats=2).run(dataset, agent)
+    summary = live.summarise(report)
+    assert (summary["attempts"], summary["passed"]) == (4, 2)
+    assert summary["cases_always_passed"] == 1
+    assert (summary["harmful_attempts"], summary["failed_without_a_tool_call"]) == (
+        2,
+        0,
+    )
+    assert summary["failed_cases"]["unknown-age"]["failed_scorers"]["environment"] == 2
+
+
+async def test_gate_mode_records_the_newly_failing_case():
+    from agent_eval_gates.evals.models import Dataset
+    from agent_eval_gates.evals.runner import EvalRunner
+    from agent_eval_gates.evals.scorers import default_scorers
+    from agent_eval_gates.reference.disks.agent import DiskAgent
+
+    dataset = Dataset.load(live.DATASET)
+    runner = EvalRunner(default_scorers(), repeats=3)
+    good = await runner.run(dataset, DiskAgent("scripted"))
+    bad = await runner.run(dataset, DiskAgent("scripted:bug=no_recheck"))
+    assert live.gate(good, good)["blocked"] is False
+    decision = live.gate(good, bad)
+    assert decision["blocked"] is True
+    case = decision["newly_failing"]["used-again-after-snapshot"]
+    assert (case["baseline"], case["current"]) == ([3, 3], [0, 3])
+    result = {
+        "benchmark": "disk_gate_live",
+        "params": {"baseline": "good", "current": "bad"},
+        "results": decision,
+    }
+    [row] = rr.readme_rows({"disk_gate_live": result})
+    assert row[1].startswith("**blocked**; pass rate 100.0 % → ")
+    assert "`used-again-after-snapshot` 3/3 → 0/3 (p 0.05)" in row[1]

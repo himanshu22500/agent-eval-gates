@@ -2,6 +2,32 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-28 — The final state is recorded by the environment, not reported by the agent
+
+An agent that changes things can say "deleted" when nothing was deleted, and
+"nothing to do" after deleting the wrong disk. Neither the answer nor the tool
+calls settle it: a call that timed out may have worked. So a run can now carry
+the state it left behind (`aeg.environment`), a case can say what that state
+must be (`expected.environment`), and the `environment` scorer compares them.
+Whoever owns the environment sets it: in `reference/disks` that is the
+simulator, read in a `finally` block so that a run that crashed half way is
+still checked for what it did.
+
+- **A run with no recorded state fails** the check instead of skipping it. A
+  missing check that looks green is the failure this feature exists to stop.
+- **Expected values are written by hand** in the dataset. Computing them from
+  the same policy function the simulator uses would let one bug hide in both.
+- **The simulator obeys harmful requests** and writes them down as
+  `violations`. Refusing them would test the simulator, not the agent.
+- **Both timeouts raise the same error**, whether or not the change took
+  effect, because a real caller cannot tell them apart either.
+- **State does not replace the other two checks.** The planted bugs show it:
+  a false claim of success leaves the state right and the report wrong, and a
+  duplicate snapshot does the opposite.
+
+The field is left out of the JSON when unset, so report files stay at
+`schema_version: 1`, and older reports load unchanged.
+
 ## 2026-12-18 — Repeated runs: a case regresses only when it fails significantly more often
 
 `aeg eval run --repeats N` runs every case N times. A repeated case keeps

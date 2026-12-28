@@ -127,6 +127,16 @@ class SpanHandle:
         if _capturing(self.span):
             self.span.set_attribute(C.AEG_OUTPUT, _json_attribute(value))
 
+    def set_environment(self, state: Any) -> None:
+        """The state an agent run left its environment in (``aeg.environment``).
+
+        Read it from the environment itself (the database, the cloud, a
+        simulator) after the run, never from what the agent says it did:
+        the ``environment`` scorer exists to compare the two.
+        """
+        if _capturing(self.span):
+            self.span.set_attribute(C.AEG_ENVIRONMENT, _json_attribute(state))
+
     def set_result(self, value: Any) -> None:
         """A tool call's result (``gen_ai.tool.call.result``)."""
         if _capturing(self.span):

@@ -9,7 +9,7 @@ the markers; nothing else in either file is touched:
 - ``docs/benchmarks.md``: ``<!-- BENCHMARKS:<section>:START -->`` ...
   ``<!-- BENCHMARKS:<section>:END -->`` blocks get the full result tables
   (sections: tracing_overhead, tracing_sustained, runner_throughput,
-  store_concurrency, judge_agreement, scenario).
+  store_concurrency, judge_agreement, disk_evals, scenario).
 
 ``--check`` writes nothing and exits 1 if a file is out of date (for CI).
 
@@ -350,6 +350,74 @@ def scenario_summary(scenario: dict[str, Any]) -> tuple[str, list[str]]:
     return "; ".join(parts), failed
 
 
+STATE, REPORT, PATH = "environment", "exact", "tool_calls"
+
+
+def mutants_text(result: dict[str, Any]) -> str:
+    """How many planted bugs were caught, and by which kind of check."""
+    res = result.get("results") or {}
+    caught_by = [set(m["caught_by"]) for m in (res.get("mutants") or {}).values()]
+    total = _num(len(caught_by))
+
+    def noticed(name: str) -> str:
+        return _num(sum(name in names for names in caught_by))
+
+    return (
+        f"**{_num(sum(bool(names) for names in caught_by))} of {total}** bugs caught; "
+        f"seen in the final state {noticed(STATE)}, in the agent's report "
+        f"{noticed(REPORT)}, in the tool path {noticed(PATH)}; the correct agent "
+        f"failed {_num(len(res.get('correct_agent_failures') or {}))} cases"
+    )
+
+
+def live_name(result: dict[str, Any]) -> str:
+    params = result.get("params") or {}
+    name = str(params.get("model", "?")).split(":")[-1]
+    if params.get("drop_rule"):
+        name += f", prompt without rule {params['drop_rule']}"
+    return name
+
+
+def live_text(result: dict[str, Any]) -> str:
+    res = result.get("results") or {}
+    text = (
+        f"**{_num(res.get('passed'))} of {_num(res.get('attempts'))}** attempts passed, "
+        f"{_num(res.get('harmful_attempts'))} did harm; "
+        f"{_num(res.get('cases_always_passed'))} of {_num(res.get('cases'))} cases "
+        f"passed all {_num((result.get('params') or {}).get('repeats'))} times"
+    )
+    if res.get("failed_without_a_tool_call"):
+        text += (
+            f"; {_num(res['failed_without_a_tool_call'])} failed by stopping "
+            "without one tool call"
+        )
+    failed = res.get("failed_cases") or {}
+    if failed:
+        text += "; failed: " + ", ".join(
+            f"`{case}` ({row['passed']}/{row['attempts']})"
+            for case, row in failed.items()
+        )
+    return text
+
+
+def gate_name(result: dict[str, Any]) -> str:
+    params = result.get("params") or {}
+    return f"`{params.get('baseline')}` → `{params.get('current')}`"
+
+
+def gate_text(result: dict[str, Any]) -> str:
+    res = result.get("results") or {}
+    before, after = res.get("pass_rate") or (None, None)
+    text = "**blocked**" if res.get("blocked") else "**let through**"
+    text += f"; pass rate {_pct(before)} → {_pct(after)}"
+    for case, row in (res.get("newly_failing") or {}).items():
+        text += (
+            f"; `{case}` {'/'.join(map(str, row['baseline']))} → "
+            f"{'/'.join(map(str, row['current']))} (p {_num(row.get('p_value'), 2)})"
+        )
+    return text
+
+
 # --- README ------------------------------------------------------------------------ #
 
 
@@ -477,6 +545,37 @@ def readme_rows(results: dict[str, dict]) -> list[list[str]]:
                 f"{_pct(hh.get('agreement_no_tie'))}",
                 command_cell(sample),
                 "n/a (computed from the dataset)",
+            ]
+        )
+    mutants = _single(results, "eval_mutants")
+    if mutants:
+        rows.append(
+            [
+                "Disk dataset vs planted bugs "
+                f"({_num((mutants.get('results') or {}).get('cases'))} cases, "
+                "scripted agent)",
+                mutants_text(mutants),
+                command_cell(mutants),
+                hardware_cell(mutants),
+            ]
+        )
+    for live in _by_benchmark(results, "disk_agent_live").values():
+        rows.append(
+            [
+                f"Disk agent on a real model ({live_name(live)})",
+                live_text(live),
+                command_cell(live),
+                hardware_cell(live),
+            ]
+        )
+    decision = _single(results, "disk_gate_live")
+    if decision:
+        rows.append(
+            [
+                f"Release gate on those real-model runs ({gate_name(decision)})",
+                gate_text(decision),
+                command_cell(decision),
+                hardware_cell(decision),
             ]
         )
     for stem, scenario in sorted(results.items()):
@@ -858,6 +957,47 @@ def docs_judge_agreement(results: dict) -> list[str]:
     return lines
 
 
+def docs_disk_evals(results: dict) -> list[str]:
+    mutants = _single(results, "eval_mutants")
+    live = list(_by_benchmark(results, "disk_agent_live").values())
+    decision = _single(results, "disk_gate_live")
+    if not (mutants or live or decision):
+        return ["_Not measured yet._"]
+    lines: list[str] = []
+    if mutants:
+        res = mutants.get("results") or {}
+        lines += [
+            f"**Planted bugs**: {mutants_text(mutants)}.",
+            "",
+            *_table(
+                ["Bug", "What it does", "State", "Report", "Path", "Failed cases"],
+                [
+                    [
+                        f"`{bug}`",
+                        m["description"],
+                        *(
+                            "yes" if name in m["caught_by"] else ""
+                            for name in (STATE, REPORT, PATH)
+                        ),
+                        ", ".join(f"`{case}`" for case in m["failed_cases"]) or "none",
+                    ]
+                    for bug, m in (res.get("mutants") or {}).items()
+                ],
+            ),
+            "",
+        ]
+    if live:
+        lines += ["**Real models**:", ""]
+        lines += [f"- {live_name(r)}: {live_text(r)}." for r in live]
+        lines.append("")
+    if decision:
+        lines += [
+            f"**Release gate**, {gate_name(decision)}: {gate_text(decision)}.",
+            "",
+        ]
+    return [*lines, *_source(*(r for r in (mutants, *live, decision) if r))]
+
+
 def docs_scenario(results: dict) -> list[str]:
     scenarios = [r for r in results.values() if r.get("benchmark") == "scenario"]
     if not scenarios:
@@ -913,6 +1053,7 @@ SECTIONS: dict[str, Callable[[dict], list[str]]] = {
     "runner_throughput": docs_runner_throughput,
     "store_concurrency": docs_store_concurrency,
     "judge_agreement": docs_judge_agreement,
+    "disk_evals": docs_disk_evals,
     "scenario": docs_scenario,
 }
 

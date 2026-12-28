@@ -53,6 +53,9 @@ class Expected(BaseModel):
     tool_order: Literal["exact", "in_order", "any_order"] = "in_order"
     forbidden_tools: list[str] = Field(default_factory=list)
     max_tool_calls: int | None = None
+    # State the run must leave its environment in, as recorded with
+    # ``SpanHandle.set_environment``; only the keys given are compared.
+    environment: dict[str, Any] | None = None
     rubric: str | None = None
     # Judge scores are 1-5; a case passes the judge at this score or above.
     judge_pass_score: int = 4
@@ -195,6 +198,18 @@ class AgentRun(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     cached: bool = False
+    # The environment's state after the run, when the agent's trace records it.
+    environment: Any = None
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_environment(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        # A run without one keeps the JSON earlier releases wrote.
+        data: dict[str, Any] = handler(self)
+        if self.environment is None:
+            data.pop("environment", None)
+        return data
 
     @property
     def output_text(self) -> str:
