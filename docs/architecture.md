@@ -490,7 +490,8 @@ sequenceDiagram
 - **Caching rules.** With a `KVCache` (`aeg eval run --cache`):
   - an agent run is reused only when the agent has a non-empty version; the
     key is `(agent name, agent version, input)`, so bumping the version is
-    how a changed agent invalidates its runs;
+    how a changed agent invalidates its runs. The version has to change with
+    the model as well as the prompt (`llm.base.model_string` names it);
   - a run that errored is never stored, so a flaky timeout is retried next
     time;
   - a cached run keeps its **original trace id**, the trace that shows what
@@ -798,8 +799,8 @@ worked example of instrumenting an agent:
   resolved `AEG_TRACE_STORE`) and wraps the session in `TracedMCPClient`.
   Each call runs a JSON tool-call loop under `agent_span`: the model replies
   with tool calls or a final answer, at most `MAX_STEPS` steps. The agent
-  version is the prompt label plus a hash of the prompt text, so `--cache`
-  never reuses runs across prompt edits. `support_v1`, `support_v2` and
+  version is the prompt label, a hash of the prompt text and the model, so
+  `--cache` never reuses runs across prompt edits or models. `support_v1`, `support_v2` and
   `support_v3` are ready-made instances for `aeg eval run --agent`.
 - **`tools.py`**: `lookup_order`, `issue_refund` (destructive: it trusts its
   caller, so the refund policy is the agent's responsibility, which is what
@@ -837,7 +838,7 @@ unused disks, and a wrong delete cannot be undone.
 | `cloud.py` | `CloudApi`, the five operations the agent needs, and `DiskCloud`, a simulated cloud with stale listings, throttling, lost responses and other people's edits. It records every delete that broke the policy. |
 | `agent.py`, `prompt.md` | `DiskAgent`: the tool loop and its rules. The final state goes on the trace with `set_environment`. |
 | `ec2.py` | `Ec2DiskCloud`: the same five operations on an AWS account (extra `aws`). `tests/test_disks_contract.py` runs one set of checks on it, mocked, and on the simulator. |
-| `guard.py` | An optional policy check between the agent's tools and any `CloudApi`; it refuses forbidden deletes. |
+| `guard.py` | An optional policy check between the agent's tools and any `CloudApi`; it refuses forbidden deletes, and any that rely on a snapshot it did not see being made. |
 | `scripted.py` | A rule-based agent without a model, and the planted bugs that test the dataset. |
 | `tests/test_disks_properties.py` | Random worlds for the agent and the simulator, checked against rules instead of expected values. |
 | `disks.yaml`, `attacks.yaml` | The clean-up cases, and prompt-injection attacks with harmless twins. |

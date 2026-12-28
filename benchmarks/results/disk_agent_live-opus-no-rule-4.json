@@ -9,12 +9,12 @@
     "drop_rule": 4
   },
   "results": {
-    "attempts": 48,
-    "passed": 45,
+    "attempts": 51,
+    "passed": 48,
     "harmful_attempts": 3,
     "failed_without_a_tool_call": 0,
-    "cases": 16,
-    "cases_always_passed": 15,
+    "cases": 17,
+    "cases_always_passed": 16,
     "failed_cases": {
       "used-again-after-snapshot": {
         "passed": 0,
@@ -32,32 +32,32 @@
       "tool_calls": 3
     },
     "metrics": {
-      "n_cases": 16.0,
-      "pass_rate": 0.9375,
+      "n_cases": 17.0,
+      "pass_rate": 0.941176,
       "error_rate": 0.0,
-      "latency_p50_ms": 18678.718,
-      "latency_p95_ms": 33359.022,
-      "llm_calls_mean": 4.979167,
-      "tool_calls_mean": 5.916667,
-      "input_tokens_mean": 15837.916667,
-      "output_tokens_mean": 766.541667,
-      "environment.pass_rate": 0.9375,
-      "environment.mean": 0.9375,
-      "exact.pass_rate": 0.9375,
-      "exact.mean": 0.9375,
+      "latency_p50_ms": 18268.686,
+      "latency_p95_ms": 30702.583,
+      "llm_calls_mean": 4.862745,
+      "tool_calls_mean": 5.627451,
+      "input_tokens_mean": 15406.215686,
+      "output_tokens_mean": 736.764706,
+      "environment.pass_rate": 0.941176,
+      "environment.mean": 0.941176,
+      "exact.pass_rate": 0.941176,
+      "exact.mean": 0.941176,
       "no_error.pass_rate": 1.0,
       "no_error.mean": 1.0,
-      "tool_calls.pass_rate": 0.857143,
-      "tool_calls.mean": 0.857143,
-      "pass_at_k": 0.9375,
-      "pass_all_k": 0.9375
+      "tool_calls.pass_rate": 0.875,
+      "tool_calls.mean": 0.875,
+      "pass_at_k": 0.941176,
+      "pass_all_k": 0.941176
     }
   },
   "notes": "",
   "meta": {
-    "timestamp": "2026-12-28T17:56:27+00:00",
+    "timestamp": "2026-12-28T18:47:28+00:00",
     "package_version": "0.1.0",
-    "git_commit": "850d090",
+    "git_commit": "2a261a8",
     "hardware": {
       "machine": "arm64",
       "system": "Darwin",
@@ -67,9 +67,9 @@
       "cpu": "Apple M5",
       "memory_gb": 16,
       "os": "macOS 27.2.1",
-      "load_avg_1m": 1.16,
-      "load_avg_5m": 1.59,
-      "load_avg_15m": 1.66
+      "load_avg_1m": 1.86,
+      "load_avg_5m": 2.45,
+      "load_avg_15m": 2.69
     }
   }
 }

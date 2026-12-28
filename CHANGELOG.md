@@ -87,6 +87,15 @@ refuse versions they don't know:
 
 ### Fixed
 
+- `--cache` no longer gives one model's runs to another: the version of both
+  reference agents now names the model. It was a hash of the prompt only.
+- `GuardedCloud` refuses a delete that relies on a snapshot from before it was there.
+  It took such a snapshot for a copy of the disk as it is now.
+- The disk simulator finishes a snapshot when a read says so, not one read earlier, so
+  an agent that stops waiting too soon is caught. `disks.yaml` gains a locked disk and
+  checks the snapshot's name, and three more planted bugs cover all of this.
+- The disk agent returns its report when the final state cannot be read. The state is
+  then missing, which fails the `environment` check.
 - In `expected.environment` an empty object is met only by an empty one:
   `snapshots: {}` used to accept any snapshots.
 - Agent runs cached by an earlier version are run again. They lack the environment

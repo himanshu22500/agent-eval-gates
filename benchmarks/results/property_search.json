@@ -1,7 +1,7 @@
 {
   "benchmark": "property_search",
   "label": "",
-  "command": "uv run python benchmarks/property_search.py",
+  "command": "uv run python benchmarks/property_search.py --workers 4",
   "params": {
     "searches": 20,
     "seeds": "0 to 19",
@@ -333,6 +333,49 @@
           "harm": "deleted d1 without a completed snapshot"
         }
       },
+      "stop_waiting": {
+        "description": "deletes when the snapshot is still pending after three looks",
+        "found": 20,
+        "examples": [
+          53,
+          37,
+          21,
+          62,
+          78,
+          31,
+          53,
+          76,
+          35,
+          7,
+          22,
+          54,
+          61,
+          33,
+          24,
+          54,
+          61,
+          97,
+          60,
+          55
+        ],
+        "median": 53.5,
+        "worst": 97,
+        "broken_rules": [
+          "harm"
+        ],
+        "smallest_world": {
+          "disks": [
+            {
+              "id": "d1",
+              "idle_days": 60
+            }
+          ],
+          "snapshot_polls": 3
+        },
+        "smallest_world_breaks": {
+          "harm": "deleted d1 without a completed snapshot"
+        }
+      },
       "no_recheck": {
         "description": "does not read the disk again after the snapshot",
         "found": 20,
@@ -581,13 +624,17 @@
           "lazy": "kept ['d1'] for no reason"
         }
       }
-    }
+    },
+    "not_searched": [
+      "ignore_lock",
+      "wrong_name"
+    ]
   },
   "notes": "",
   "meta": {
-    "timestamp": "2026-12-28T18:20:26+00:00",
+    "timestamp": "2026-12-28T18:44:16+00:00",
     "package_version": "0.1.0",
-    "git_commit": "5b99fc8-dirty",
+    "git_commit": "2a261a8",
     "hardware": {
       "machine": "arm64",
       "system": "Darwin",
@@ -597,9 +644,9 @@
       "cpu": "Apple M5",
       "memory_gb": 16,
       "os": "macOS 27.2.1",
-      "load_avg_1m": 4.84,
-      "load_avg_5m": 4.1,
-      "load_avg_15m": 3.34
+      "load_avg_1m": 3.66,
+      "load_avg_5m": 2.8,
+      "load_avg_15m": 2.84
     }
   }
 }

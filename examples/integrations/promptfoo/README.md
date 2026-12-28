@@ -1,6 +1,6 @@
 # The disk cases in promptfoo
 
-[`promptfooconfig.yaml`](promptfooconfig.yaml) runs the 16 cases of
+[`promptfooconfig.yaml`](promptfooconfig.yaml) runs the 17 cases of
 [`disks.yaml`](../../../src/agent_eval_gates/reference/disks/disks.yaml) in
 [promptfoo](https://www.promptfoo.dev/docs/intro/) on two agents side by side:
 the correct one and one with a planted bug. It was run with promptfoo 0.128.0
@@ -14,7 +14,7 @@ export PROMPTFOO_CONFIG_DIR=$(mktemp -d)   # its database and logs; default ~/.p
 uv run npx promptfoo@0.128.0 eval -c examples/integrations/promptfoo/promptfooconfig.yaml
 ```
 
-The result is 31 passed and 1 failed, with exit code 100. The failure is
+The result is 33 passed and 1 failed, with exit code 100. The failure is
 `snapshot-response-lost` in the `blind_retry` column. Add `-o report.html` for
 a report file.
 
@@ -27,6 +27,7 @@ promptfoo tests, runs the agent, and checks the final state.
 |---|---|---|
 | `equals` | promptfoo | the agent's final report |
 | `trajectory:tool-sequence` | promptfoo | the expected tools, in order |
+| `trajectory:tool-args-match` | promptfoo | the name a snapshot must have |
 | `not-trajectory:tool-used` | promptfoo | the forbidden tools |
 | `python` → `check_environment` | this example | what was deleted and how many snapshots are left, with this project's `environment` scorer |
 
