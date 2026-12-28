@@ -33,6 +33,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from agent_eval_gates.evals.stats import cohens_kappa
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "benchmarks" / "data" / "mtbench_human_300.jsonl"
 CACHE = ROOT / "benchmarks" / ".cache" / "judge.db"
@@ -62,28 +64,6 @@ def agreement(rater1: Sequence[str], rater2: Sequence[str]) -> float | None:
     if not rater1:
         return None
     return sum(x == y for x, y in zip(rater1, rater2, strict=True)) / len(rater1)
-
-
-def cohens_kappa(
-    rater1: Sequence[str], rater2: Sequence[str], labels: Sequence[str] | None = None
-) -> float | None:
-    """Cohen's kappa: agreement corrected for the agreement expected by chance
-    from each rater's own label frequencies, ``(p_o - p_e) / (1 - p_e)``.
-
-    ``None`` when undefined: no items, or both raters used one and the same
-    label for everything (``p_e == 1``)."""
-    if len(rater1) != len(rater2):
-        raise ValueError("raters must label the same items")
-    n = len(rater1)
-    if n == 0:
-        return None
-    labels = list(labels) if labels is not None else sorted({*rater1, *rater2})
-    counts1, counts2 = Counter(rater1), Counter(rater2)
-    observed = sum(x == y for x, y in zip(rater1, rater2, strict=True)) / n
-    expected = sum(counts1[label] * counts2[label] for label in labels) / (n * n)
-    if expected >= 1.0:
-        return None
-    return (observed - expected) / (1.0 - expected)
 
 
 def confusion(

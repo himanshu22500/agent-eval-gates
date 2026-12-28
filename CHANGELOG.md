@@ -17,6 +17,12 @@ refuse versions they don't know:
 
 ### Added
 
+- Human review of the LLM judge. `aeg review export` writes the judged cases a
+  person should label to a CSV, without the judge's verdict: every failure,
+  every pass at the pass line, and a random sample of clear passes.
+  `aeg review score` reports agreement, Cohen's kappa, how often the judge
+  passed what the person failed, and every disagreement with its trace id. It
+  exits 1 when kappa is below `--min-kappa` or there are too few labels to tell.
 - Final-state checks. An agent (or its test harness) records what the outside
   world looks like after a run with `span.set_environment(state)`, a case says
   what it must look like in `expected.environment`, and the new `environment`

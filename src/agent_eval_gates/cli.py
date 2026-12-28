@@ -5,6 +5,7 @@ from __future__ import annotations
 import typer
 
 from agent_eval_gates.evals.cli import app as eval_app
+from agent_eval_gates.evals.review_cli import app as review_app
 from agent_eval_gates.fixloop.cli import app as fix_app
 from agent_eval_gates.gate.cli import app as gate_app
 from agent_eval_gates.reference.cli import app as scenario_app
@@ -20,6 +21,11 @@ app.add_typer(
 )
 app.add_typer(
     gate_app, name="gate", help="Compare a run with a baseline; exit 1 on regression."
+)
+app.add_typer(
+    review_app,
+    name="review",
+    help="Have a person label judged cases; measure the judge against them.",
 )
 app.add_typer(fix_app, name="fix", help="Turn a failing trace into a regression case.")
 app.add_typer(
