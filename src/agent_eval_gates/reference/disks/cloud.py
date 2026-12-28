@@ -46,7 +46,8 @@ class CloudError(Exception):
 class CloudApi(Protocol):
     """What ``DiskAgent`` runs on: its tools, and the state they left behind.
 
-    ``DiskCloud`` simulates it, and ``guard.GuardedCloud`` wraps one.
+    ``DiskCloud`` simulates it, ``ec2.Ec2DiskCloud`` is AWS, and
+    ``guard.GuardedCloud`` wraps either.
     """
 
     def list_disks(self) -> dict[str, Any]: ...

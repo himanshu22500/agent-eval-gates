@@ -2,6 +2,26 @@
 
 Newest first. Each entry says what was decided and why.
 
+## 2026-12-28 — The disk simulator has a contract test against EC2
+
+A simulator written by hand drifts towards what its author expects, and then the
+evals test an agent for a cloud that does not exist. So one set of checks runs
+against the simulator and against EC2 through boto3, with moto in place of AWS.
+
+- **boto3's own retries are off in the adapter.** It repeats a request whose reply
+  was lost, and a repeated `CreateSnapshot` is a second snapshot. A test shows it.
+- **A snapshot from an earlier run is never reused**, even under the same name. The
+  disk may have been written to since: a second snapshot costs storage, a stale one
+  costs data.
+- **An unknown idle age stays unknown.** A volume has no detach time and its
+  creation time is not its idle age, so without ages from the caller the agent
+  deletes nothing.
+- **There is no default account.** The caller passes a session, because the agent
+  deletes things in it.
+- **moto is not EC2.** It models the calls and the errors, not eventual consistency
+  or timing. Nothing here has run on a real account; the differences we know of are
+  listed at the top of `ec2.py`.
+
 ## 2026-12-28 — The disk agent is held to rules in random worlds
 
 The hand-written cases cover the failures someone thought of. The property tests

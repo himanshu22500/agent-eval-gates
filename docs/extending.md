@@ -18,6 +18,10 @@ exercises all of them in the offline suite.
 | [Framework instrumentation](#5-instrumenting-an-existing-framework) | `agent_span`, `llm_span`, `@tool` | wrapping the framework's model, tools and entry point | `instrument_framework.py` |
 | [Agent adapter](#6-agent-adapters-for-aeg-eval-run---agent) | callable, async callable, async context manager | `aeg eval run --agent module:attr` | `agent_adapters.py` |
 
+The reference disk agent runs on any cloud that implements
+`reference.disks.cloud.CloudApi`: `DiskAgent(model).run(cloud)`. `ec2.py` next to it
+is AWS.
+
 What the `aeg` command line accepts: agents (any of the three shapes in
 section 6) and, through settings, the built-in exporters and redactors. It
 always scores with the built-in scorers and builds the judge from a
