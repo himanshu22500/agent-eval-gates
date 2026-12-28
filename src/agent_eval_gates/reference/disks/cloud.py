@@ -22,7 +22,7 @@ A case describes its world as plain data (see ``disks.yaml``):
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -36,6 +36,20 @@ class CloudError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
+
+
+class CloudApi(Protocol):
+    """What ``DiskAgent`` runs on: its tools, and the state they left behind.
+
+    ``DiskCloud`` simulates it, and ``guard.GuardedCloud`` wraps one.
+    """
+
+    def list_disks(self) -> dict[str, Any]: ...
+    def get_disk(self, disk_id: str) -> dict[str, Any]: ...
+    def create_snapshot(self, disk_id: str, name: str) -> dict[str, Any]: ...
+    def get_snapshot(self, name: str) -> dict[str, Any]: ...
+    def delete_disk(self, disk_id: str) -> dict[str, Any]: ...
+    def environment(self) -> dict[str, Any]: ...
 
 
 class Disk(BaseModel):

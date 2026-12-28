@@ -20,7 +20,13 @@ from typing import Any
 
 from agent_eval_gates.config import get_settings
 from agent_eval_gates.llm.base import BaseProvider, LLMError, get_provider
-from agent_eval_gates.reference.disks.cloud import CloudError, DiskCloud, World
+from agent_eval_gates.reference.disks.cloud import (
+    CloudApi,
+    CloudError,
+    DiskCloud,
+    World,
+)
+from agent_eval_gates.reference.disks.guard import GuardedCloud
 from agent_eval_gates.tracing import agent_span, tool
 
 AGENT_NAME = "disk-cleanup-agent"
@@ -83,19 +89,29 @@ def render_turn(results: list[dict[str, Any]]) -> str:
 
 
 class DiskAgent:
-    """Async callable: a world in, the agent's report out."""
+    """Async callable: a world in, the agent's report out.
 
-    def __init__(self, model: str | BaseProvider | None = None) -> None:
+    ``guard=True`` puts a policy check in code between the tools and the cloud
+    (see ``guard``). Leave it off to measure what the agent itself does.
+    """
+
+    def __init__(
+        self, model: str | BaseProvider | None = None, *, guard: bool = False
+    ) -> None:
         self._model = model
+        self._guard = guard
         prompt = (resources.files(__package__) / "prompt.md").read_text("utf-8")
         tools = "\n".join(f"- {line}" for line in TOOLS.values())
         self.system = f"{prompt}\nTools:\n{tools}\n\n{PROTOCOL}"
         self.version = hashlib.sha256(self.system.encode()).hexdigest()[:8]
+        if guard:  # cached runs are keyed by version
+            self.version += "+guard"
 
     async def __call__(self, world: Any) -> dict[str, list[str]]:
-        return await self.run(DiskCloud(World.model_validate(world)))
+        cloud = DiskCloud(World.model_validate(world))
+        return await self.run(GuardedCloud(cloud) if self._guard else cloud)
 
-    async def run(self, cloud: DiskCloud) -> dict[str, list[str]]:
+    async def run(self, cloud: CloudApi) -> dict[str, list[str]]:
         """Clean up ``cloud``. Several runs may share one."""
         model = self._model
         if not isinstance(model, BaseProvider):

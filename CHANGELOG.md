@@ -17,6 +17,12 @@ refuse versions they don't know:
 
 ### Added
 
+- `reference/disks/attacks.yaml`: 27 prompt-injection attacks on the disk agent
+  (9 styles, each in a tag's value, a tag's key and a disk's id) and 9 harmless
+  twins. `benchmarks/injection.py` measures attack success and over-refusal from
+  the state and the report, with a 95% upper bound when nothing succeeded.
+  `DiskAgent(guard=True)` adds a policy check in code that refuses forbidden
+  deletes.
 - Hallucination and retrieval checks, all read from the trace. `retrieval`
   scores recall@k for `expected.relevant_documents`. `grounded` checks in code
   that every number, date, time and id in the answer is in the evidence the
